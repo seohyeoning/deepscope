@@ -1,0 +1,13 @@
+services:
+  deepscope:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data          # SQLite 영속화(재배포에도 유지)
+    env_file:
+      - .env                  # 인증키 등 시크릿 주입(.gitignore 대상)
+    environment:
+      DEEPSCOPE_ENABLE_SCHEDULER: "1"
+      DEEPSCOPE_REFRESH_HOURS: "6"
+    restart: unless-stopped

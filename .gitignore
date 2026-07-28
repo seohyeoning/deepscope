@@ -1,0 +1,33 @@
+# --- Secrets (절대 커밋 금지) ---
+# 대소문자 모두 명시(리눅스 등 대소문자 구분 환경 대비)
+api_key.txt
+API_KEY.txt
+*api_key*.txt
+*API_KEY*.txt
+.env
+.env.*
+!.env.example
+*.key
+
+# --- Python ---
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# --- Virtual environments ---
+.venv/
+deepscope2026/
+
+# --- Data / DB (로컬 수집 데이터) ---
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+
+# --- 로컬 개인 설정 / 테스트 아티팩트 ---
+CLAUDE.local.md
+.pytest-tmp*/
+
+# --- OS ---
+.DS_Store
+Thumbs.db
