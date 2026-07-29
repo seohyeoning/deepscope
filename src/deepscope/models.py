@@ -2,8 +2,21 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
+
+#: 공고의 게시일·마감일은 전부 한국 기준 날짜다.
+KST = timezone(timedelta(hours=9))
+
+
+def today_kst() -> date:
+    """한국 기준 '오늘' 날짜.
+
+    저장 규약은 naive UTC지만 **날짜 단위 판단(D-day·신규·마감임박)은 KST로 해야 한다.**
+    UTC로 계산하면 한국시간 00:00~09:00 사이에 하루가 밀려, 오늘 올라온 공고가
+    '어제'로 분류되고 D-day가 하루씩 어긋난다.
+    """
+    return datetime.now(KST).date()
 
 
 def utc_now() -> datetime:
@@ -61,6 +74,7 @@ class ProjectNotice:
     is_active: bool = True
     # --- Phase 0에서 추가된 필드 ---
     agency: Optional[str] = None                 # 주관/전담/접수 기관
+    ministry: Optional[str] = None               # 소관 부처 (부처별 필터용)
     deadline: datetime | str | None = None       # 신청 마감일 (팀 사용성 핵심)
     external_id: Optional[str] = None            # 소스 원본 공고 ID
     first_seen_at: datetime | str | None = None  # 수집 파이프라인이 채움
@@ -89,6 +103,7 @@ class ProjectNotice:
             "summary": self.summary,
             "is_active": self.is_active,
             "agency": self.agency,
+            "ministry": self.ministry,
             "deadline": self.deadline.isoformat() if self.deadline else None,
             "external_id": self.external_id,
             "first_seen_at": self.first_seen_at.isoformat() if self.first_seen_at else None,

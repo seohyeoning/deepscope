@@ -27,6 +27,9 @@ data/*.sqlite3
 # --- 로컬 개인 설정 / 테스트 아티팩트 ---
 CLAUDE.local.md
 .pytest-tmp*/
+API_specification/*.pdf
+# 로컬 머신 절대경로가 들어가므로 공유하지 않는다
+.claude/
 
 # --- OS ---
 .DS_Store

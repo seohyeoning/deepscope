@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS notices (
     summary       TEXT,
     is_active     INTEGER NOT NULL DEFAULT 1,
     agency        TEXT,
+    ministry      TEXT,
     deadline      TEXT,
     external_id   TEXT,
     first_seen_at TEXT,
@@ -30,6 +31,27 @@ CREATE TABLE IF NOT EXISTS notices (
 );
 CREATE INDEX IF NOT EXISTS idx_notices_category ON notices(category);
 CREATE INDEX IF NOT EXISTS idx_notices_published_at ON notices(published_at);
+
+-- 수집 이력. 이전에는 실행 결과가 로그로만 남아 사라져서 "언제 마지막으로 수집됐고
+-- 어느 소스가 실패 중인지"를 화면에서 볼 수 없었다.
+CREATE TABLE IF NOT EXISTS collection_runs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    source      TEXT NOT NULL,
+    ok          INTEGER NOT NULL,
+    fetched     INTEGER NOT NULL DEFAULT 0,
+    new_count   INTEGER NOT NULL DEFAULT 0,
+    updated     INTEGER NOT NULL DEFAULT 0,
+    error       TEXT,
+    finished_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_runs_source ON collection_runs(source, finished_at);
+CREATE INDEX IF NOT EXISTS idx_runs_finished ON collection_runs(finished_at);
+
+-- 관심 공고 북마크(사내 단일 보드라 사용자 구분 없이 팀 공용으로 둔다).
+CREATE TABLE IF NOT EXISTS bookmarks (
+    dedup_key TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL
+);
 """
 
 
@@ -50,9 +72,22 @@ class SqliteRepository:
         conn = self._connect()
         try:
             conn.executescript(_SCHEMA)
+            self._migrate(conn)
             conn.commit()
         finally:
             conn.close()
+
+    @staticmethod
+    def _migrate(conn: sqlite3.Connection) -> None:
+        """기존 DB에 뒤늦게 추가된 컬럼을 채운다.
+
+        CREATE TABLE IF NOT EXISTS는 이미 있는 테이블을 바꾸지 않으므로,
+        운영 중인 DB는 여기서 ALTER 해줘야 새 필드가 붙는다.
+        """
+        have = {r["name"] for r in conn.execute("PRAGMA table_info(notices)")}
+        for column, ddl in (("ministry", "TEXT"),):
+            if column not in have:
+                conn.execute(f"ALTER TABLE notices ADD COLUMN {column} {ddl}")
 
     def _connect(self) -> sqlite3.Connection:
         # timeout: 스케줄러 쓰기와 API 읽기가 겹칠 때 잠금 대기 (기본 5초).
@@ -86,11 +121,11 @@ class SqliteRepository:
                 """
                 INSERT INTO notices (
                     dedup_key, id, title, source, source_url, category, notice_type,
-                    published_at, tags, summary, is_active, agency, deadline,
+                    published_at, tags, summary, is_active, agency, ministry, deadline,
                     external_id, first_seen_at, last_seen_at, raw_json
                 ) VALUES (
                     :dedup_key, :id, :title, :source, :source_url, :category, :notice_type,
-                    :published_at, :tags, :summary, :is_active, :agency, :deadline,
+                    :published_at, :tags, :summary, :is_active, :agency, :ministry, :deadline,
                     :external_id, :first_seen_at, :last_seen_at, :raw_json
                 )
                 ON CONFLICT(dedup_key) DO UPDATE SET
@@ -105,6 +140,7 @@ class SqliteRepository:
                     summary      = excluded.summary,
                     is_active    = excluded.is_active,
                     agency       = excluded.agency,
+                    ministry     = excluded.ministry,
                     deadline     = excluded.deadline,
                     external_id  = excluded.external_id,
                     last_seen_at = excluded.last_seen_at,
@@ -126,10 +162,152 @@ class SqliteRepository:
         finally:
             conn.close()
 
+    def get(self, dedup_key: str) -> ProjectNotice | None:
+        """dedup_key로 공고 1건을 조회한다(상세/분석 화면용). 없으면 None."""
+        if not dedup_key:
+            return None
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT * FROM notices WHERE dedup_key = ?", (dedup_key,)
+            ).fetchone()
+            return self._from_row(row) if row is not None else None
+        finally:
+            conn.close()
+
     def count(self) -> int:
         conn = self._connect()
         try:
             return int(conn.execute("SELECT COUNT(*) AS c FROM notices").fetchone()["c"])
+        finally:
+            conn.close()
+
+    def prune_missing(self, source: str, keep_keys: set) -> int:
+        """해당 소스에서 이번 수집에 나오지 않은 공고를 지운다.
+
+        **fetch()가 전량을 돌려주는 소스에만** 쓴다(`SourceAdapter.exhaustive`).
+        마감돼 목록에서 내려간 공고와, 식별키 체계가 바뀌어 남은 고아 레코드를 함께 정리한다.
+        북마크한 공고는 사용자가 일부러 담아둔 것이므로 남긴다.
+        """
+        conn = self._connect()
+        try:
+            marked = {r["dedup_key"] for r in conn.execute("SELECT dedup_key FROM bookmarks")}
+            existing = {
+                r["dedup_key"]
+                for r in conn.execute("SELECT dedup_key FROM notices WHERE source = ?", (source,))
+            }
+            stale = existing - set(keep_keys) - marked
+            if not stale:
+                return 0
+            conn.executemany(
+                "DELETE FROM notices WHERE dedup_key = ?", [(k,) for k in stale]
+            )
+            conn.commit()
+            return len(stale)
+        finally:
+            conn.close()
+
+    # --- 북마크 ---
+    def bookmarks(self) -> set:
+        conn = self._connect()
+        try:
+            return {r["dedup_key"] for r in conn.execute("SELECT dedup_key FROM bookmarks")}
+        finally:
+            conn.close()
+
+    def toggle_bookmark(self, dedup_key: str) -> bool:
+        """북마크를 켜고 끈다. 켜졌으면 True."""
+        conn = self._connect()
+        try:
+            exists = conn.execute(
+                "SELECT 1 FROM bookmarks WHERE dedup_key = ?", (dedup_key,)
+            ).fetchone()
+            if exists:
+                conn.execute("DELETE FROM bookmarks WHERE dedup_key = ?", (dedup_key,))
+                conn.commit()
+                return False
+            conn.execute(
+                "INSERT INTO bookmarks (dedup_key, created_at) VALUES (?, ?)",
+                (dedup_key, utc_now().isoformat()),
+            )
+            conn.commit()
+            return True
+        finally:
+            conn.close()
+
+    # --- 수집 이력 ---
+    def record_runs(self, rows: List[Dict[str, Any]], finished_at: str) -> None:
+        """수집 1회의 소스별 결과를 남긴다.
+
+        이력 기록 실패가 수집 자체를 망치면 안 되므로 호출부에서 예외를 삼킨다.
+        """
+        if not rows:
+            return
+        conn = self._connect()
+        try:
+            conn.executemany(
+                "INSERT INTO collection_runs "
+                "(source, ok, fetched, new_count, updated, error, finished_at) "
+                "VALUES (:source, :ok, :fetched, :new_count, :updated, :error, :finished_at)",
+                [{**r, "finished_at": finished_at} for r in rows],
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def source_status(self, *, history: int = 12) -> List[Dict[str, Any]]:
+        """소스별 최신 수집 상태 + 최근 이력(성공/실패 시퀀스)을 돌려준다.
+
+        대시보드가 "어느 소스가 언제부터 죽어 있나"를 한눈에 보여주기 위한 집계.
+        """
+        conn = self._connect()
+        try:
+            sources = [
+                r["source"]
+                for r in conn.execute(
+                    "SELECT DISTINCT source FROM collection_runs ORDER BY source"
+                ).fetchall()
+            ]
+            out: List[Dict[str, Any]] = []
+            for source in sources:
+                runs = conn.execute(
+                    "SELECT ok, fetched, new_count, updated, error, finished_at "
+                    "FROM collection_runs WHERE source = ? "
+                    "ORDER BY finished_at DESC, id DESC LIMIT ?",
+                    (source, history),
+                ).fetchall()
+                if not runs:
+                    continue
+                latest = runs[0]
+                oks = [bool(r["ok"]) for r in runs]
+                streak = 0
+                for value in oks:  # 최신부터 연속 실패 횟수
+                    if value:
+                        break
+                    streak += 1
+                out.append({
+                    "source": source,
+                    "ok": bool(latest["ok"]),
+                    "fetched": int(latest["fetched"]),
+                    "new_count": int(latest["new_count"]),
+                    "updated": int(latest["updated"]),
+                    "error": latest["error"],
+                    "last_run": latest["finished_at"],
+                    "history": list(reversed(oks)),  # 오래된 → 최신
+                    "success_rate": round(sum(oks) / len(oks) * 100),
+                    "fail_streak": streak,
+                })
+            return out
+        finally:
+            conn.close()
+
+    def last_run_at(self) -> str | None:
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT MAX(finished_at) AS t FROM collection_runs"
+            ).fetchone()
+            return row["t"] if row and row["t"] else None
         finally:
             conn.close()
 
@@ -149,6 +327,7 @@ class SqliteRepository:
             "summary": notice.summary,
             "is_active": 1 if notice.is_active else 0,
             "agency": notice.agency,
+            "ministry": notice.ministry,
             "deadline": notice.deadline.isoformat() if notice.deadline else None,
             "external_id": notice.external_id,
             "first_seen_at": notice.first_seen_at.isoformat() if notice.first_seen_at else None,
@@ -170,6 +349,7 @@ class SqliteRepository:
             summary=row["summary"],
             is_active=bool(row["is_active"]),
             agency=row["agency"],
+            ministry=row["ministry"] if "ministry" in row.keys() else None,
             deadline=row["deadline"],
             external_id=row["external_id"],
             first_seen_at=row["first_seen_at"],
