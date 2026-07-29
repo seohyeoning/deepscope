@@ -7,6 +7,9 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import quote_plus
 
 from .models import ProjectNotice, today_kst, utc_now
+from .notice_detail import notice_details
+from .release_notes import CURRENT_VERSION, RELEASES
+from .sources_catalog import COLLECTED, MISSING
 
 #: 페이지당 표시 개수 선택지
 PAGE_SIZES = (25, 50)
@@ -22,8 +25,17 @@ _STYLE = """
 body { margin:0; font-family: system-ui, "Segoe UI", "Malgun Gothic", sans-serif;
   background:var(--bg); color:var(--fg); font-size:14px; }
 header { padding:16px 20px; border-bottom:1px solid var(--line); }
-h1 { margin:0; font-size:18px; } h1 span { color:var(--accent); }
-.stats { color:var(--muted); font-size:12px; margin-top:4px; }
+/* 제목은 서비스의 얼굴이자 '홈으로 가는 길'이다. 눌러서 목록으로 돌아올 수 있게
+   링크로 감싸고, 눌리는 곳임이 보이도록 hover에서 색을 준다. */
+h1 { margin:0; font-size:26px; letter-spacing:-.4px; line-height:1.25; }
+h1 a.home { color:inherit; text-decoration:none; }
+h1 a.home span { color:var(--accent); }
+h1 a.home:hover span { text-decoration:underline; }
+h1 .guide { font-size:12px; font-weight:600; color:var(--accent); text-decoration:none;
+  border:1px solid var(--accent); border-radius:11px; padding:2px 9px; margin-left:10px;
+  vertical-align:middle; white-space:nowrap; }
+h1 .guide:hover { background:var(--accent); color:#fff; }
+.stats { color:var(--muted); font-size:12px; margin-top:6px; }
 form.filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center;
   padding:12px 20px; border-bottom:1px solid var(--line); }
 form.filters select, form.filters input, form.filters button { font-size:13px; padding:6px 8px;
@@ -50,9 +62,13 @@ td.title a:hover { color:var(--accent); text-decoration:underline; }
 .dday.past { color:var(--past); } .dday.normal { color:var(--muted); }
 .muted { color:var(--muted); font-size:12px; }
 .empty { padding:48px 20px; text-align:center; color:var(--muted); }
+/* 「유사과제 더보기」 — 공고 제목 바로 옆에 둔다. meta 줄 맨 끝에 있을 때는 태그·기관
+   뒤에 묻혀 눌리지 않았다. 제목과 같은 줄에서 시작하되 제목보다 약하게 보이도록
+   테두리만 준다(제목이 원문 링크라는 위계를 유지). */
 a.insight { font-size:11px; color:var(--accent); text-decoration:none; white-space:nowrap;
-  border:1px solid var(--line); border-radius:10px; padding:2px 7px; }
-a.insight:hover { background:var(--accent); color:#fff; }
+  border:1px solid var(--line); border-radius:10px; padding:2px 8px; flex:none;
+  align-self:flex-start; margin-top:1px; }
+a.insight:hover { background:var(--accent); color:#fff; border-color:var(--accent); }
 main { padding:16px 20px; max-width:960px; }
 main h2 { font-size:15px; margin:24px 0 8px; }
 main h2:first-child { margin-top:0; }
@@ -86,6 +102,24 @@ footer .cols { display:flex; flex-wrap:wrap; gap:24px; }
 footer .cols > div { min-width:220px; flex:1; }
 footer a { color:var(--accent); }
 footer .copy { margin-top:16px; padding-top:12px; border-top:1px solid var(--line); }
+/* 버전 배지 — 웹 서비스에서 버전·변경내역은 화면 맨 아래(푸터)에 두는 것이 관례다.
+   눈에 띄되 본문을 방해하지 않는 위치. */
+footer a.ver { display:inline-block; font-variant-numeric:tabular-nums; font-weight:650;
+  border:1px solid var(--line); border-radius:10px; padding:1px 8px; margin-right:8px;
+  text-decoration:none; }
+footer a.ver:hover { background:var(--accent); color:#fff; border-color:var(--accent); }
+/* 릴리즈 노트 */
+.rel { border:1px solid var(--line); border-radius:8px; padding:12px 16px; margin-bottom:10px; }
+.rel.latest { border-left:3px solid var(--accent); }
+.rel .head { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; }
+.rel .v { font-size:16px; font-weight:750; font-variant-numeric:tabular-nums; }
+.rel .date { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.rel .new { font-size:10.5px; font-weight:700; color:#fff; background:var(--accent);
+  border-radius:9px; padding:1px 7px; }
+.rel .sum { color:var(--muted); font-size:12.5px; margin-top:3px; }
+.rel h4 { margin:12px 0 3px; font-size:11.5px; color:var(--muted); font-weight:700;
+  letter-spacing:.3px; }
+.rel ul { margin:0; padding-left:19px; font-size:12.5px; line-height:1.7; }
 .grid { display:flex; flex-wrap:wrap; gap:10px; padding:0 20px 12px; }
 .card { border:1px solid var(--line); border-radius:8px; padding:12px 14px; min-width:250px; flex:1; }
 .card h3 { margin:0 0 6px; font-size:13px; display:flex; align-items:center; gap:6px; }
@@ -115,6 +149,29 @@ a.star.on { color:#e3b341; }
 th[title] { text-decoration:underline dotted 1px; text-underline-offset:3px; }
 .banner { margin:0 20px 12px; padding:10px 14px; border-radius:8px; font-size:12.5px;
   border:1px solid var(--soon); color:var(--soon); background:rgba(191,135,0,.07); }
+/* 「유사과제 더보기」 화면 맨 위의 설명 블록. 결과보다 먼저 읽혀야 하므로
+   결과 패널과 다른 배경을 준다. */
+.howto { border:1px solid var(--line); border-left:3px solid var(--accent);
+  border-radius:8px; padding:12px 16px; margin-bottom:16px; background:var(--hover); }
+.howto h2 { margin:0 0 8px; font-size:14px; }
+.howto ol { margin:0; padding-left:20px; font-size:12.5px; line-height:1.7; color:var(--fg); }
+.howto p { font-size:12.5px; line-height:1.65; margin:10px 0 0; }
+.howto .caution { color:var(--soon); }
+.howto .caution2 { color:var(--muted); }
+/* 안내(/guide) 페이지 */
+.guidepage h2 { font-size:16px; margin:28px 0 6px; }
+.guidepage h2:first-child { margin-top:4px; }
+.guidepage .note { font-size:12.5px; line-height:1.7; color:var(--muted); margin:0 0 14px; }
+.src-card { border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:8px; }
+.src-card.miss { border-left:3px solid var(--urgent); }
+.src-card.have { border-left:3px solid #2da44e; }
+.src-card h3 { margin:0 0 4px; font-size:13.5px; }
+.src-card h3 a { color:var(--accent); font-size:11.5px; font-weight:500; margin-left:6px;
+  text-decoration:none; }
+.src-card h3 a:hover { text-decoration:underline; }
+.src-card dl { margin:0; font-size:12.5px; line-height:1.65; }
+.src-card dt { color:var(--muted); font-size:11px; margin-top:5px; }
+.src-card dd { margin:0; }
 .cf { display:inline; } .cfrow { margin-top:10px; }
 .cf button { font-size:11.5px; padding:4px 11px; border:1px solid var(--accent);
   background:transparent; color:var(--accent); border-radius:12px; cursor:pointer; }
@@ -140,13 +197,26 @@ th[title] { text-decoration:underline dotted 1px; text-underline-offset:3px; }
 .d.past { color:var(--past); font-weight:700; }
 .d.none { color:var(--past); font-size:13px; font-weight:600; }
 .item.dim { opacity:.55; }
-.hd { display:flex; align-items:flex-start; gap:7px; }
+.hd { display:flex; align-items:flex-start; gap:7px; flex-wrap:wrap; }
+/* flex-grow를 0으로 둔다 — 1이면 제목이 남는 폭을 다 먹어 「유사과제 더보기」가 행
+   맨 오른쪽 끝으로 밀려나고, 짧은 제목에서는 버튼이 제목과 한참 떨어져 보인다.
+   min-width:0 은 반대로 긴 제목(한글 공고는 최대 83자)이 줄어들 수 있게 해서
+   버튼이 다음 줄로 밀리지 않도록 한다. */
 .title { font-size:14.5px; font-weight:650; line-height:1.42; color:var(--fg);
-  text-decoration:none; flex:1;
+  text-decoration:none; flex:0 1 auto; min-width:0;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .title:hover { color:var(--accent); text-decoration:underline; }
 .sub { color:var(--muted); font-size:12px; line-height:1.5; margin-top:3px;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+/* 원본 API에서 뽑은 상세정보(접수기간·지원대상·추정가격 등). 요약보다 한 단 작게 두어
+   제목 → 요약 → 상세 순서로 읽히게 한다. 나라장터처럼 요약이 없는 소스에서는
+   이 줄이 사실상 유일한 판단 근거가 된다. */
+.dtl { font-size:11.5px; line-height:1.55; margin-top:4px;
+  display:flex; flex-wrap:wrap; gap:1px 12px; }
+/* 라벨과 값은 한 쌍으로 묶어 둔다 — 따로 두면 줄바꿈에서 라벨만 떨어져 나간다. */
+.dtl .p { color:var(--fg); opacity:.85; max-width:100%; }
+.dtl .p.long { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dtl b { font-weight:600; color:var(--muted); opacity:.8; margin-right:4px; font-size:10.5px; }
 .meta { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-top:6px; font-size:11px; }
 .meta .org { color:var(--muted); }
 .src { padding:2px 7px; border-radius:10px; font-size:10.5px; font-weight:650;
@@ -242,13 +312,11 @@ FEEDBACK_EMAIL = "sh_park@deepnoid.com"
 FEEDBACK_OWNER = "Seohyeon Park"
 COPYRIGHT = "Deepnoid R&D Team"
 
-#: 출처별 수집 방식 안내(푸터). 코드의 어댑터 구성과 일치시켜 유지한다.
-SOURCE_GUIDE = [
-    ("IRIS", "범부처통합연구지원시스템", "공식 목록 API", "접수중·접수예정 R&D 공고"),
-    ("기업마당", "중소벤처기업부 bizinfo", "공공데이터포털 API", "비R&D 지원사업"),
-    ("한국보건산업진흥원", "KHIDI", "웹 목록 수집", "보건·의료 사업공고"),
-    ("나라장터", "조달청 g2b", "공공데이터포털 API", "용역·구축 입찰(활용신청 대기)"),
-]
+#: 출처별 수집 방식 안내(푸터).
+#: `sources_catalog.COLLECTED`에서 파생시킨다 — 예전에는 이 목록을 따로 손으로 적어 두어
+#: 나라장터가 실제로는 수집되고 있는데도 "활용신청 대기"로 남아 있었다(사용자에게
+#: 수집이 안 되는 것처럼 알려주고 있었다). 표를 두 벌 두면 반드시 어긋난다.
+SOURCE_GUIDE = [(s.name, s.org, s.method, s.scope) for s in COLLECTED]
 
 
 def _highlight(text_value: str, needle: Optional[str]) -> str:
@@ -259,6 +327,27 @@ def _highlight(text_value: str, needle: Optional[str]) -> str:
         return escaped
     pattern = re.compile(re.escape(html.escape(term)), re.IGNORECASE)
     return pattern.sub(lambda m: f"<mark>{m.group(0)}</mark>", escaped)
+
+
+#: 상세정보 값 중 이 길이를 넘으면 한 줄로 잘라 말줄임한다(신청방법 안내문 등이 길다).
+_DETAIL_CLAMP = 46
+
+
+def _detail_line(notice: ProjectNotice) -> str:
+    """원본 API에서 뽑은 상세정보를 제목 아래 한 줄로 렌더링한다.
+
+    값이 없으면 빈 문자열을 돌려주므로 소스별로 알아서 빠진다.
+    """
+    pairs = notice_details(notice)
+    if not pairs:
+        return ""
+    cells = "".join(
+        f'<span class="p{" long" if len(value) > _DETAIL_CLAMP else ""}" '
+        f'title="{html.escape(label)}: {html.escape(value)}">'
+        f"<b>{html.escape(label)}</b>{html.escape(value)}</span>"
+        for label, value in pairs
+    )
+    return f'<div class="dtl">{cells}</div>'
 
 
 def _tag_list(filters: Dict[str, object]) -> List[str]:
@@ -343,16 +432,18 @@ def _footer(refresh_hours: int) -> str:
     return f"""<footer>
 <div class="cols">
   <div>
-    <h3>[유사과제] 는 어떤 기준인가요?</h3>
+    <h3>「유사과제 더보기」는 어떤 기준인가요?</h3>
     공고 제목에서 연도·"공고"·"신규과제" 같은 정형 문구를 걷어낸 <b>핵심어</b>로
     NTIS 국가R&amp;D 과제를 <b>검색 랭킹순</b>으로 조회한 뒤, 가장 잘 맞는 과제의
     <b>유사 과제·논문·특허</b>와 그 <b>수행기관의 R&amp;D 실적</b>을 보여줍니다.
     키워드 기반 자동 매칭이라 <b>정확하지 않을 수 있어</b> 다른 후보 과제도 함께 제시합니다.
-    출처: NTIS 국가과학기술지식정보서비스 OpenAPI.
+    <b>참고용으로만 활용하세요.</b> 출처: NTIS 국가과학기술지식정보서비스 OpenAPI.
   </div>
   <div>
     <h3>수집 출처</h3>
     <ul style="margin:4px 0 0; padding-left:18px">{rows}</ul>
+    <div style="margin-top:6px">수집하지 <b>못하는</b> 기관과 직접 확인해야 하는 사이트는
+    <a href="/guide">수집 범위 안내</a>에 정리해 두었습니다.</div>
   </div>
   <div>
     <h3>수집 주기</h3>
@@ -364,6 +455,7 @@ def _footer(refresh_hours: int) -> str:
   </div>
 </div>
 <div class="copy">
+  <a class="ver" href="/releases" title="버전별 변경 내역 보기">v{esc(CURRENT_VERSION)}</a>
   © {esc(COPYRIGHT)} · 개선 의견과 버그 제보는
   <a href="mailto:{esc(FEEDBACK_EMAIL)}">{esc(FEEDBACK_OWNER)} ({esc(FEEDBACK_EMAIL)})</a> 으로
   보내주시면 반영해 업데이트하겠습니다. ·
@@ -373,13 +465,20 @@ def _footer(refresh_hours: int) -> str:
 
 
 def _header(active: str, stats_line: str) -> str:
+    """공통 헤더.
+
+    제목 전체가 홈(공고 목록) 링크다 — 어느 화면에서든 제목을 누르면 목록으로 돌아온다.
+    제목 옆의 «안내» 링크는 어떤 소스를 수집하고 무엇을 못 담는지 알려 주는 페이지로
+    보낸다(수집 범위를 모르면 "여기 없으면 없는 것"으로 오해하게 된다).
+    """
     def nav(href: str, label: str, key: str) -> str:
         on = " class=\"on\"" if key == active else ""
         return f'<a href="{href}"{on}>{label}</a>'
 
     return f"""<header><div class="top">
   <div>
-    <h1><span>DeepScope</span> 공고 허브</h1>
+    <h1><a class="home" href="/" title="공고 목록으로 돌아가기"><span>DeepScope</span> 공고 허브</a>
+      <a class="guide" href="/guide" title="수집하는 소스와 수집하지 못하는 소스, 직접 확인해야 하는 사이트 안내">📖 안내</a></h1>
     <div class="stats">{stats_line}</div>
   </div>
   <nav>{nav("/", "공고 목록", "board")}{nav("/status", "헬스체크 대시보드", "status")}</nav>
@@ -510,6 +609,9 @@ def render_board(
         # 요약은 소스마다 성격이 다르다(IRIS 76자 구조화 메타 vs 기업마당 268자 본문
         # 발췌). CSS로 2줄 클램프해 어떤 길이가 와도 레이아웃이 흔들리지 않게 한다.
         sub = f'<div class="sub">{_highlight(n.summary, keyword)}</div>' if n.summary else ""
+        # 원본 API 응답(raw_json)에서 뽑은 상세정보. 추가 호출이 없고, 요약이 아예 없는
+        # 소스(나라장터)에서는 이 줄이 유일한 판단 근거가 된다.
+        detail = _detail_line(n)
         items.append(
             f'<div class="item{" dim" if urgency == "past" else ""}">'
             f'<div class="rail" title="{html.escape(rail_tip)}">'
@@ -517,14 +619,15 @@ def render_board(
             f'<div class="on">{html.escape(when)}</div></div>'
             f'<div><div class="hd">{star}'
             f'<a class="title" href="{html.escape(n.source_url)}" target="_blank" rel="noopener">'
-            f"{_highlight(n.title, keyword)}</a></div>{sub}"
+            f"{_highlight(n.title, keyword)}</a>"
+            f'<a class="insight" href="/insights/{html.escape(n.dedup_key)}" '
+            f'title="이 공고의 키워드로 NTIS 국가R&amp;D 유사 과제·논문·특허를 찾습니다. '
+            f'키워드 자동 매칭이라 참고용이며, 첫 조회는 수 초 걸립니다.">유사과제 더보기 →</a>'
+            f"</div>{sub}{detail}"
             f'<div class="meta">{tags}'
             f'<span class="src {_source_class(n.source, src_order)}">{html.escape(n.source)}</span>'
             f'<span class="chip">{html.escape(n.category)}</span>'
             f'<span class="org">{_highlight(n.agency or "—", keyword)}</span>'
-            f'<a class="insight" href="/insights/{html.escape(n.dedup_key)}" '
-            f'title="이 공고의 키워드로 NTIS 국가R&amp;D 유사 과제·논문·특허를 찾습니다. '
-            f'첫 조회는 수 초 걸립니다.">유사과제 →</a>'
             "</div></div></div>"
         )
 
@@ -536,11 +639,15 @@ def render_board(
     )
 
     # 원클릭 바로가기 — 실무에서 가장 자주 쓰는 조합을 한 번에.
+    # 이미 켜져 있는 칩을 다시 누르면 **해제**된다(토글). 켜기만 되면 끄는 방법이
+    # "초기화"뿐이라, 다른 필터까지 같이 날아가 되돌릴 수 없었다.
     def quick(label: str, tip: str, **over: object) -> str:
-        href = "/" + _query_string(filters, page=1, per=per_page, **over)
         on = all(str(filters.get(k) or "") == str(v or "") for k, v in over.items())
+        target = {k: None for k in over} if on else over
+        href = "/" + _query_string(filters, page=1, per=per_page, **target)
+        hint = f"{tip} (다시 누르면 해제)" if on else tip
         return (f'<a class="{"on" if on else ""}" href="{html.escape(href)}" '
-                f'title="{html.escape(tip)}">{html.escape(label)}</a>')
+                f'title="{html.escape(hint)}">{html.escape(label)}</a>')
 
     quick_bar = (
         '<div class="quick">'
@@ -618,6 +725,27 @@ def render_insights(notice: ProjectNotice, insights) -> str:
     """
     esc = html.escape
     parts: List[str] = []
+
+    # 결과보다 먼저 "이게 어떻게 만들어진 값인지"를 밝힌다. 자동 키워드 매칭이라
+    # 빗나갈 수 있는데, 설명 없이 목록만 보여주면 사용자가 확정된 정보로 오해한다.
+    parts.append(
+        '<div class="howto">'
+        "<h2>이 결과는 어떻게 만들어졌나요?</h2>"
+        "<ol>"
+        "<li>공고 제목에서 연도·«공고»·«신규과제» 같은 <b>정형 문구를 걷어내</b> 핵심어를 뽑습니다.</li>"
+        "<li>그 핵심어로 <b>NTIS 국가R&amp;D 과제</b>를 검색 랭킹순으로 조회합니다.</li>"
+        "<li>가장 잘 맞는 과제의 <b>유사 과제·논문·특허</b>와 그 <b>수행기관의 R&amp;D 실적</b>을 함께 보여줍니다.</li>"
+        "</ol>"
+        '<p class="caution">⚠ <b>참고용으로만 활용하세요.</b> 사람이 검수한 결과가 아니라 '
+        "<b>제목 키워드 자동 매칭</b>이라, 실제로는 관련 없는 과제가 잡힐 수 있습니다"
+        "(같은 낱말을 쓰는 다른 분야 과제가 상위에 오르는 경우가 있습니다). "
+        "이 공고의 정확한 내용은 반드시 <b>원문 공고</b>를 확인하시고, "
+        "아래 «다른 후보 과제»와 견줘 판단해 주세요.</p>"
+        "<p class=\"caution2\">NTIS는 <b>선정이 끝난 과제</b>의 정보를 담은 시스템입니다. "
+        "따라서 여기 보이는 과제는 «지원할 수 있는 공고»가 아니라, "
+        "이 공고와 비슷한 주제로 <b>과거에 수행된 연구</b>입니다.</p>"
+        "</div>"
+    )
 
     deadline_txt = notice.deadline.date().isoformat() if notice.deadline else "—"
     parts.append(
@@ -703,13 +831,124 @@ def render_insights(notice: ProjectNotice, insights) -> str:
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>유사과제 — {esc(notice.title)}</title><style>{_STYLE}</style></head>
+<title>유사과제 더보기 — {esc(notice.title)}</title><style>{_STYLE}</style></head>
 <body>
-<header>
-  <h1><span>DeepScope</span> 유사과제 분석</h1>
-  <div class="stats"><a class="back" href="/">← 공고 목록</a> · 출처 NTIS 국가R&amp;D</div>
-</header>
+{_header("insights", '<a class="back" href="/">← 공고 목록으로</a> · 출처 NTIS 국가R&amp;D')}
 <main>{"".join(parts)}</main>
+{_footer(6)}
+</body></html>"""
+
+
+def render_releases(refresh_hours: int = 6) -> str:
+    """릴리즈 노트(`/releases`).
+
+    포맷은 Keep a Changelog + SemVer를 따르며 내용은 `release_notes.RELEASES`가 단일
+    출처다(저장소의 `CHANGELOG.md`와 같은 값).
+    """
+    esc = html.escape
+    cards: List[str] = []
+    for index, rel in enumerate(RELEASES):
+        blocks = "".join(
+            f"<h4>{esc(label)}</h4><ul>"
+            + "".join(f"<li>{esc(item)}</li>" for item in items)
+            + "</ul>"
+            for label, items in rel.sections
+        )
+        latest = ' <span class="new">최신</span>' if index == 0 else ""
+        cards.append(
+            f'<div class="rel{" latest" if index == 0 else ""}">'
+            f'<div class="head"><span class="v">v{esc(rel.version)}</span>'
+            f'<span class="date">{esc(rel.date)}</span>{latest}</div>'
+            f'<div class="sum">{esc(rel.summary)}</div>{blocks}</div>'
+        )
+
+    return f"""<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>릴리즈 노트 — DeepScope 공고 허브</title><style>{_STYLE}</style></head>
+<body>
+{_header("releases", '<a class="back" href="/">← 공고 목록으로</a> · 버전별 변경 내역')}
+<main class="guidepage">
+<h2>릴리즈 노트</h2>
+<p class="note">버전별 변경 내역입니다. 현재 운영 중인 버전은 <b>v{esc(CURRENT_VERSION)}</b> 입니다.
+  버전 표기는 <a href="https://semver.org/lang/ko/" target="_blank" rel="noopener">유의적 버전 관리(SemVer)</a>,
+  기록 형식은 <a href="https://keepachangelog.com/ko/1.1.0/" target="_blank" rel="noopener">Keep a Changelog</a>를 따릅니다.</p>
+{"".join(cards)}
+</main>
+{_footer(refresh_hours)}
+</body></html>"""
+
+
+def render_guide(refresh_hours: int = 6) -> str:
+    """수집 범위 안내 페이지(`/guide`).
+
+    "이 도구가 무엇을 못 담는지"를 밝히는 화면이다. 수집 범위를 모르면 사용자는
+    «목록에 없으면 공고가 없는 것»으로 해석하고, 그게 이 도구의 가장 큰 실패다.
+    내용은 `sources_catalog`가 단일 출처이며 배포용 문서와 같은 값을 쓴다.
+    """
+    esc = html.escape
+
+    have = "".join(
+        f'<div class="src-card have"><h3>{esc(s.name)}'
+        f'<a href="{esc(s.site)}" target="_blank" rel="noopener">{esc(s.site)} ↗</a></h3>'
+        f"<dl><dt>기관</dt><dd>{esc(s.org)}</dd>"
+        f"<dt>수집 방식</dt><dd>{esc(s.method)}</dd>"
+        f"<dt>담는 범위</dt><dd>{esc(s.scope)}</dd>"
+        + (f"<dt>이 소스에서도 놓칠 수 있는 것</dt><dd>{esc(s.caveat)}</dd>" if s.caveat else "")
+        + "</dl></div>"
+        for s in COLLECTED
+    )
+
+    miss = "".join(
+        f'<div class="src-card miss"><h3>{esc(s.name)}'
+        f'<a href="{esc(s.site)}" target="_blank" rel="noopener">{esc(s.site)} ↗</a></h3>'
+        f"<dl><dt>기관</dt><dd>{esc(s.org)}</dd>"
+        f"<dt>왜 수집하지 못하나</dt><dd>{esc(s.reason)}</dd>"
+        f"<dt>그래도 챙겨봐야 하는 이유</dt><dd>{esc(s.matters)}</dd>"
+        "</dl></div>"
+        for s in MISSING
+    )
+
+    return f"""<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수집 범위 안내 — DeepScope 공고 허브</title><style>{_STYLE}</style></head>
+<body>
+{_header("guide", '<a class="back" href="/">← 공고 목록으로</a> · 수집 범위와 한계 안내')}
+<main class="guidepage">
+<h2>먼저 알아두실 것</h2>
+<p class="note">
+  DeepScope는 흩어져 있는 R&amp;D·지원사업 공고를 한곳에 모아 보여 주는 도구입니다.
+  다만 <b>모든 공고를 담지는 못합니다.</b> 일부 기관은 로봇 접근을 전면 차단(<code>robots.txt</code>)하고
+  있어 수집하지 않으며, 일부는 공고용 공개 API가 없습니다.
+  <b>이 목록에 없다고 해서 공고가 없는 것은 아닙니다.</b>
+  아래 «직접 확인해야 하는 곳»은 주기적으로 사람이 직접 살펴봐야 합니다.
+</p>
+
+<h2>✅ 자동으로 수집하는 곳 ({len(COLLECTED)}곳)</h2>
+<p class="note">스케줄러가 <b>{refresh_hours}시간</b>마다 아래 소스를 다시 훑습니다.
+  소스별 마지막 수집 시각과 성공 여부는 <a href="/status">헬스체크 대시보드</a>에서 볼 수 있습니다.</p>
+{have}
+
+<h2>⚠ 수집하지 못해 직접 확인해야 하는 곳 ({len(MISSING)}곳)</h2>
+<p class="note">아래는 DeepScope가 <b>담지 못하는</b> 공고들입니다. 놓치면 손해가 큰 순서로 적었습니다.</p>
+{miss}
+
+<h2>마감일이 «—» 로 보이는 이유</h2>
+<p class="note">
+  상시·수시 모집이거나 예산 소진 시까지 받는 공고이거나, 원본이 마감일을 구조화해
+  제공하지 않아 저장할 값이 없는 경우입니다. 이때는 원문 공고에서 직접 확인해 주세요.
+</p>
+
+<h2>「유사과제 더보기」는 무엇인가요?</h2>
+<p class="note">
+  공고 제목의 핵심어로 NTIS 국가R&amp;D 과제를 검색해, 비슷한 주제로 <b>과거에 수행된</b>
+  과제·논문·특허와 그 수행기관의 실적을 보여 주는 기능입니다.
+  <b>사람이 검수하지 않은 자동 키워드 매칭이라 빗나갈 수 있으므로 참고용으로만 쓰세요.</b>
+  지원 가능한 공고 목록이 아니라, 이 분야에 어떤 연구가 있었는지 훑어보는 용도입니다.
+</p>
+</main>
+{_footer(refresh_hours)}
 </body></html>"""
 
 

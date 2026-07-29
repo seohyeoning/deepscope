@@ -17,7 +17,16 @@ from .notify import build_digest, send_digest
 from .runner import build_default_runner
 from .scheduler import CollectionScheduler
 from .service import NoticeBoardService
-from .web import DEFAULT_PAGE_SIZE, PAGE_SIZES, render_board, render_insights, render_status
+from .web import (
+    DEFAULT_PAGE_SIZE,
+    PAGE_SIZES,
+    render_board,
+    render_guide,
+    render_insights,
+    render_releases,
+    render_status,
+)
+from .release_notes import CURRENT_VERSION
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -59,7 +68,8 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
             if scheduler is not None:
                 scheduler.shutdown()
 
-    app = FastAPI(title="DeepScope", version="0.1.0", lifespan=lifespan)
+    # 앱 버전은 릴리즈 노트와 한 곳에서 관리한다(따로 두면 반드시 어긋난다).
+    app = FastAPI(title="DeepScope", version=CURRENT_VERSION, lifespan=lifespan)
 
     @app.get("/health")
     def health() -> dict:
@@ -128,6 +138,19 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
             refresh_hours=settings.refresh_interval_hours,
             bookmarks=board_service.bookmarks(),
         )
+
+    @app.get("/guide", response_class=HTMLResponse)
+    def guide() -> str:
+        """수집 범위 안내 — 무엇을 담고 무엇을 못 담는지, 어디를 직접 봐야 하는지.
+
+        저장소·네트워크를 건드리지 않는 정적 안내라 항상 200으로 응답한다.
+        """
+        return render_guide(refresh_hours=settings.refresh_interval_hours)
+
+    @app.get("/releases", response_class=HTMLResponse)
+    def releases() -> str:
+        """릴리즈 노트 — 버전별 변경 내역(Keep a Changelog + SemVer)."""
+        return render_releases(refresh_hours=settings.refresh_interval_hours)
 
     @app.get("/bookmark/{dedup_key}")
     def toggle_bookmark(dedup_key: str, request: Request):
