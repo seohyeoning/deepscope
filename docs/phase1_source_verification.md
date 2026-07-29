@@ -65,10 +65,33 @@
 - ✅ 상세: `.../contents/retrieveBsnsAncmView.do?ancmId=<6자리 zero-pad>` — 제목·부처·전문기관·공고번호·접수기간·**마감일시(예 15:00)**·공고일 전부 확보.
 - ✅ robots.txt: `/wklounge/…`·`/sysadmn/…`만 차단, **`/contents/` 공고 경로는 허용**.
 - ❓/⚠️ 2페이지 이후 페이지네이션은 `href="#"` → JS/POST(`pageIndex`) 추정. 행→`ancmId` onclick 매핑도 원본 JS 확인 필요. (상세 GET 직접접근은 확인됨) → **Phase 2 첫 작업: 페이지네이션 POST 파라미터 spike 검증.**
+- 🚨 **[2026-07-29 실측] 접수현황 엔드포인트는 공고를 구조적으로 누락한다.** 어댑터가 쓰던
+  `retrieveBsnsAncmBtinSituList.do`는 (1) `ancmPrg` 기본값이 `ancmIng`(진행중)이라 **접수예정 공고가 전량 누락**되고,
+  (2) **정책지정공모**(`pbofrTpSe=AB1202`)는 `ancmPrg` 값을 무엇으로 줘도 수록 범위에 없다(문체부·산업부 계열이 통째로 빠짐).
+  → **전체목록 `retrieveBsnsAncmList.do` + `rcveStt` 필터로 전환**(진행중 33건·예정 4건·완료 12,438건, 요청 5회).
+  수집 결과 15건 → **21건**(정책지정 2건·예정 4건 회복), 부처 5종 → **8종**(문체부·국토부·우주항공청·경찰청 추가).
+  - 참고: `ancmPrg` 유효값은 `ancmIng`(16) / `ancmPre`(5,534) / `ancmEnd`(19,030), 미인식 값은 전체(24,572).
+    `ancmPre`에는 2024년 공고까지 섞여 있어 그대로 쓰면 죽은 공고가 유입된다 → `rcveStt` 필터가 더 정확.
+  - 전체목록은 **오래된 순 정렬**이고 `pageUnit`이 10으로 고정, `ancmDe`는 **epoch 밀리초(KST 자정 기준)**,
+    마감일 필드명이 `rcveEndDe`가 아니라 `rcveEndDtMain`이다.
+- 🚨 **[2026-07-29] 묶음 공고 — 하나의 `ancmId`가 여러 행으로 온다.** 목록 API의 1행 = **(공고 × 사업 × 세부과제)**
+  단위이며, 같은 `ancmId`라도 `bsnsAncmSn`마다 **사업명·접수기간·마감일이 다르다.**
+  `ancmId`만으로 dedup하면 세부과제가 통째로 사라지고 남은 것의 마감일도 틀릴 수 있다.
+  - 실측: `019508`(투·융자 연계) = **9개 세부과제**(DCP-22 AI 에이전트 / DCP-16 디지털트윈 / DCP-10 고형암 …),
+    `021940`(규제자유특구) = 2건(경북 전기차 무선충전 / 충북 수소충전소),
+    `023178`(과학기술분야 연구기획) = 사업 2개(국책 13건 · 국제 2건).
+  - → `dedup_key`를 **`{VIEW_URL}?ancmId=…#bsns={bsnsAncmSn}`** 기준으로 바꿔 분리 수집. 21건 → **32건**.
+  - 세부과제명은 `pbofrFildNmCntNm`("대표명 외( N건)")에 온다. **13건 중 이름은 1개만** 주므로
+    나머지는 공고 상세 링크로 유도한다(목록 API에 없음).
+  - 태깅 개선: 제목엔 사업명만 있어 분야를 못 잡는다. **사업명·세부과제명을 태깅 대상에 추가**해 R&D 태깅 9%→31%.
+    단 **부처명은 넣지 말 것** — "과학기술정보통신부"의 '정보통신'이 걸려 전건 '디지털' 오분류(실측).
+- ✅ IRIS는 진행중·예정 전량을 가져오므로 `SourceAdapter.exhaustive = True`. 수집 때 목록에서 사라진 공고를
+  정리한다(`prune_missing`). 기업마당(최근 100건)·KHIDI는 부분 수집이라 **정리 대상에서 제외**해야 한다.
 
 ### 2-2. NTIS — https://www.ntis.go.kr  ❌ **직접 크롤 지양**
 - ✅ 목록 `.../rndgate/eg/un/ra/mng.do` 서버 렌더(제목·부처·접수일·**마감일·D-day**), 페이지네이션 GET `pageIndex`, 상세 `view.do?roRndUid=`.
 - ❌ **robots.txt `Disallow: /` 전면 차단**, 공고 전용 OpenAPI 없음(과제/성과 API만 존재). → IRIS로 커버.
+- ✅ **[2026-07-29 검증] 과제검색 OpenAPI 인증키 발급·호출 성공** — `https://www.ntis.go.kr/rndopen/openApi/public_project`, 필수 파라미터 5개(`apprvKey`·`collection`·`SRWR`·`startPosition`·`displayCnt`), 응답 XML. **시차 없음(2026년 과제 등재 완료)**이나 공고 필드 부재 → 공고용 아닌 **분석용** 소스로 분류.
 
 ### 2-3. IITP — https://www.iitp.kr  ❌ **IRIS 미러로 대체**
 - ❌ JS SPA(Angular) — 목록·상세 모두 빈 껍데기(`{{ item.title }}`). 실 endpoint 미확인(추정 금지).

@@ -37,6 +37,8 @@ class Settings:
     # (로컬에서는 .env 또는 셸 환경변수, 배포 시에는 시크릿 매니저 사용)
     data_go_kr_key: str = os.getenv("DEEPSCOPE_DATA_GO_KR_KEY", "")
     bizinfo_crtfc_key: str = os.getenv("DEEPSCOPE_BIZINFO_CRTFC_KEY", "")
+    # NTIS 통합인증키. 신청 시 등록한 시스템 IP에서 호출해야 인증된다.
+    ntis_key: str = os.getenv("DEEPSCOPE_NTIS_KEY", "")
     # 운영: 앱 기동 시 정기 수집 스케줄러 실행 여부(컨테이너 배포용). 기본 꺼짐.
     enable_scheduler: bool = os.getenv("DEEPSCOPE_ENABLE_SCHEDULER", "").lower() in {"1", "true", "yes", "on"}
     # 실패 알림용 Slack Incoming Webhook (선택). 미설정 시 로그만 남긴다.

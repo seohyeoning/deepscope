@@ -106,7 +106,8 @@ def test_board_relevant_toggle_and_presets(tmp_path: Path) -> None:
     assert r.status_code == 200
     assert "의료 AI" in r.text                     # 태그 있는 공고
     assert "마감일 없는 모집 공고" not in r.text     # 무태그 공고 제외
-    assert "관심분야:" in r.text                    # 프리셋 칩 노출
+    assert "관심분야" in r.text                     # 프리셋 칩 노출
+    assert "복수 선택" in r.text                    # 다중 선택 안내
 
 
 def test_api_notices_supports_filters(tmp_path: Path) -> None:

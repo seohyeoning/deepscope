@@ -45,9 +45,47 @@
 
 ## 6. 수집 전략 요약 (상세는 sources_research.md)
 - 방법 우선순위: **API > RSS > 스크래핑**.
+- IRIS는 **전체공고 목록 + `rcveStt`(진행중·예정) 필터**로 수집한다. 접수현황 엔드포인트는 접수예정·정책지정공모를 누락하므로 쓰지 않는다(2026-07-29 실측, [phase1_source_verification.md](phase1_source_verification.md) 2-1 참고).
 - API 우선 3종: 기업마당(bizinfo)·K-Startup·나라장터(g2b 입찰) — 공공데이터포털 인증키 필요(미발급 상태).
-- 크롤링 대상: IRIS·NTIS 통합공고·IITP·KHIDI·HTdream·KMDF·지자체. (NTIS **원시 API는 시차가 커 실시간 공고 부적합** → 통합공고 페이지 크롤링)
+- 크롤링 대상: IRIS·NTIS 통합공고·IITP·KHIDI·HTdream·KMDF·지자체. (NTIS OpenAPI는 **시차 때문이 아니라 공고 데이터 자체가 없어서** 공고 수집에 부적합 — 2026-07-29 실측, [sources_research.md](sources_research.md) 참고. 공고는 통합공고 페이지 크롤링)
 - 주기: API 6시간 / 크롤링 12시간 / 마감임박 알림 매일 1회.
+
+## 6-1. 분석 계층 (`src/deepscope/insights/`) — 수집과 분리
+
+NTIS OpenAPI는 공고가 아니라 **이미 선정된 과제·기관·성과 메타**를 준다. 따라서 수집
+파이프라인(`runner.py`)이 아니라 **온디맨드 조회 계층**으로 붙인다. 74만 건 과제 DB를
+통째로 긁을 이유가 없고, 사용자가 공고를 열었을 때 필요한 만큼만 부른다.
+
+| 모듈 | NTIS 서비스 | 엔드포인트 | 형식 | 용도 |
+|---|---|---|---|---|
+| `ntis_client` | 공통 | — | — | 인증·요청·**30 TPS 레이트리밋** |
+| `project_search` | ① 과제검색 | `public_project` | XML | 공고 제목 → 과제(`pjtId`) 연결 |
+| `agency_status` | ③ 수행기관 R&D현황 | `orgRndInfo` | XML | 경쟁기관 추적 |
+| `related_content` | ⑧ 연관 컨텐츠 | `ConnectionContent` | JSON | 유사 과제·논문·특허·보고서 |
+| `notice_insights` | (조립) | — | — | 공고 1건 → 위 셋을 엮은 결과 |
+| `cache` | — | — | — | SQLite TTL 캐시(기본 24h) |
+| `exposure` | — | — | — | **대외용 노출 허용 항목 화이트리스트** |
+
+체인: `공고 제목 → 핵심어 추출 → ①과제검색(RANK/DESC) → 대표 과제 → ⑧연관컨텐츠 + ③기관현황`
+
+- 화면: 목록 각 행의 **[유사과제]** 링크 → `GET /insights/{dedup_key}` (`web.render_insights`).
+- **부분 실패 허용**: NTIS 호출 하나가 죽어도 나머지는 렌더하고 사유만 `errors`에 남긴다.
+- 정렬은 반드시 **`RANK/DESC`(검색 랭킹)**. `DATE/DESC`로 뽑으면 검색어와 무관한 최신 과제가 1위로 온다.
+- 연관컨텐츠는 모든 과제에 대해 미리 계산돼 있지 않다 → 상위 후보 3건까지 순회하며 결과가 있는 첫 과제를 대표로 삼고, 나머지는 "다른 후보 과제"로 함께 보여 사용자가 판단하게 한다.
+- 캐시 없이는 페이지당 5~7회 NTIS 호출(수 초)이 발생한다. 캐시 적중 시 1000배 이상 빠르다.
+
+- 세 서비스 모두 **하나의 통합인증키**(`DEEPSCOPE_NTIS_KEY`)로 동작한다(2026-07-29 실측).
+- ⑧은 입력이 **과제고유번호**라 공고에서 바로 못 부른다: 공고 → ①과제검색으로 `pjtId` 확보 → ⑧ 호출.
+- ⑧의 제목 필드는 collection마다 다르다: `project`→`KOR_PJT_NM`, `paper`→`PAPER_NM`,
+  `patent`→`IPR_INVENTION_NM`, `researchreport`→`KOR_RPT_TITLE_NM`.
+- ③ 실제 응답 태그는 매뉴얼 오타 그대로 `rndKorKeword`/`rndEngKeword`(y 누락)다. 파서가 양쪽을 받는다.
+- 🚨 ③의 **연구비(`rndBudget`·`govBudget`)는 대외 노출 금지 항목**이다. 게시판 렌더 전에
+  `exposure.public_agency_status()`를 통과시키고, `assert_no_restricted_fields()`로 안전망을 건다.
+- 🚨 ①의 **사업자등록번호**도 노출 금지다. ③이 통계를 주려면 이 번호가 필요하므로
+  내부 연결용으로만 보관하고 화면에는 찍지 않는다(테스트로 고정).
+- 🔒 **인증키는 전부 URL 쿼리 파라미터**(`apprvKey`·`serviceKey`·`crtfcKey`)로 들어간다.
+  따라서 (1) `httpx` 로거를 WARNING으로 낮춰 요청 URL 로깅을 막고(`app.py`),
+  (2) 예외 메시지는 `runner.redact_secrets()`로 마스킹한다. 둘 다 로그·Slack 유출 방지용이다.
 
 ## 7. 구현 로드맵
 - **Phase 0 — 기반 정비** ✅ (완료): 결정론적 dedup, 저장 시 upsert, SQLite 전환, 마감일·기관 필드, datetime 수정, requirements 정비.

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
-from typing import List, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, List, Optional
+
+# 한국 공공 시스템이 내려주는 epoch 값은 KST 자정 기준인 경우가 많다.
+_KST = timezone(timedelta(hours=9))
 
 # 관심분야 → 매칭 키워드(소문자 비교). 단일 "의료 AI"로 좁히지 않고 다중 태그를 붙여
 # 카테고리/기관과 조합 필터가 가능하도록 한다. (docs/sources_research.md 5절 설계원칙)
@@ -69,6 +72,39 @@ def parse_kdate(raw: Optional[str]) -> Optional[datetime]:
         return datetime(year, month, day)
     except ValueError:
         return None
+
+
+def parse_epoch_millis(raw: Any) -> Optional[datetime]:
+    """epoch 밀리초를 KST 벽시계 기준 naive datetime으로. 실패 시 None.
+
+    IRIS 전체공고 목록(`retrieveBsnsAncmList.do`)의 ``ancmDe``가 이 형식이다
+    (예: 1784991600000 → 2026-07-26 00:00 KST). UTC로 읽으면 하루 전 15:00이
+    되어 공고일이 하루 밀리므로 KST로 환산한 뒤 tz를 떼어낸다.
+    """
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        millis = int(raw)
+    except (TypeError, ValueError):
+        return None
+    # 초 단위 값이나 비정상적으로 작은/큰 값은 날짜로 보지 않는다(1990~2100 범위).
+    if not (631_152_000_000 <= millis <= 4_102_444_800_000):
+        return None
+    try:
+        return datetime.fromtimestamp(millis / 1000, _KST).replace(tzinfo=None)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def parse_kdate_or_millis(raw: Any) -> Optional[datetime]:
+    """문자열 날짜와 epoch 밀리초를 모두 받아 파싱한다.
+
+    IRIS는 엔드포인트마다 ``ancmDe``를 "2026-07-24"(문자열) 또는
+    1784991600000(밀리초)으로 내려주므로 양쪽을 함께 처리한다.
+    """
+    if isinstance(raw, str):
+        return parse_kdate(raw)
+    return parse_epoch_millis(raw)
 
 
 def deadline_from_period(period: Optional[str]) -> Optional[datetime]:

@@ -17,6 +17,10 @@ class SourceAdapter(ABC):
     name: str = "unknown"
     #: "R&D" | "non-R&D"
     category: str = "non-R&D"
+    #: fetch()가 **현재 유효한 공고 전체**를 돌려주는가.
+    #: True인 소스만 "이번 수집에 없던 것 = 사라진 것"으로 판단해 정리할 수 있다.
+    #: 기업마당처럼 최근 N건만 가져오는 소스에서 이 판단을 하면 멀쩡한 공고가 지워진다.
+    exhaustive: bool = False
 
     @abstractmethod
     def fetch(self) -> List[ProjectNotice]:
