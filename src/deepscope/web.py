@@ -300,10 +300,17 @@ def _option(value: str, current: Optional[str], label: Optional[str] = None) -> 
     return f'<option value="{html.escape(value)}"{selected}>{html.escape(text)}</option>'
 
 
-def _select(name: str, options: List[str], current: Optional[str], all_label: str) -> str:
+def _select(
+    name: str,
+    options: List[str],
+    current: Optional[str],
+    all_label: str,
+    title: str = "",
+) -> str:
     opts = [_option("", current, all_label)]
     opts += [_option(o, current) for o in options]
-    return f'<select name="{name}">{"".join(opts)}</select>'
+    tip = f' title="{html.escape(title)}"' if title else ""
+    return f'<select name="{name}"{tip}>{"".join(opts)}</select>'
 
 
 # 프로젝트 정보 (푸터·대시보드 공통)
@@ -509,7 +516,20 @@ def render_board(
     # 필터 바
     cat_sel = _select("category", facets.get("categories", []), filters.get("category"), "전체 유형")
     src_sel = _select("source", facets.get("sources", []), filters.get("source"), "전체 출처")
-    min_sel = _select("ministry", facets.get("ministries", []), filters.get("ministry"), "전체 부처")
+    min_sel = _select(
+        "ministry", facets.get("ministries", []), filters.get("ministry"), "전체 부처",
+        title="소관 부처(과학기술정보통신부 등). 원본이 부처를 알려주는 IRIS 공고에만 "
+              "값이 있어, 그 외 소스는 이 필터로 걸러지지 않습니다.",
+    )
+    # 기관(전문기관·주관기관) 필터. 부처와 구분해서 둔다 — 한국연구재단·중소기업기술정보진흥원·
+    # 과학치안진흥센터 등은 «부처»가 아니라 부처 산하에서 사업을 관리하는 전문기관이라,
+    # 부처 드롭다운에 섞으면 두 층위가 뒤섞여 무엇을 고르는지 알 수 없게 된다.
+    agc_sel = _select(
+        "agency", facets.get("agencies", []), filters.get("agency"), "전체 기관",
+        title="사업을 관리·주관하는 전문기관(한국연구재단·중소기업기술정보진흥원·"
+              "한국보건산업진흥원·과학치안진흥센터 등). 나라장터 발주기관은 수가 너무 많아 "
+              "목록에서 제외했으니 검색창을 이용하세요.",
+    )
     due = filters.get("due") or ""
     due_sel = (
         '<select name="due" title="접수 마감까지 남은 기간">'
@@ -670,7 +690,8 @@ def render_board(
     # 매일 쓰는 도구에서는 발견성이 압축보다 중요하다.
     # 대신 몇 개가 걸려 있는지를 '초기화' 옆에 숫자로 알려 준다.
     active_count = sum(
-        1 for key in ("category", "source", "ministry", "due", "new", "relevant", "marked", "q")
+        1 for key in ("category", "source", "ministry", "agency", "due", "new",
+                      "relevant", "marked", "q")
         if filters.get(key)
     ) + len(selected)
     active_badge = f" <b>{active_count}</b>" if active_count else ""
@@ -691,6 +712,7 @@ def render_board(
   <input type="search" name="q" value="{q}" placeholder="제목·기관·세부과제 검색">
   <span class="fgrp"><label>유형</label>{cat_sel}</span>
   <span class="fgrp"><label>부처</label>{min_sel}</span>
+  <span class="fgrp"><label>기관</label>{agc_sel}</span>
   <span class="fgrp"><label>출처</label>{src_sel}</span>
   <span class="fgrp"><label>마감</label>{due_sel}</span>
   <span class="fgrp"><label>신규</label>{new_sel}</span>
