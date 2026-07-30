@@ -9,6 +9,25 @@
 > 이 파일과 [`src/deepscope/release_notes.py`](src/deepscope/release_notes.py)의 버전 목록은
 > 테스트로 동기화를 검증합니다.
 
+## [0.5.0] - 2026-07-30
+
+공고 보존 정책 — 마감이 오래 지난 공고 자동 정리
+
+### Added
+- **보존 정책**(`DEEPSCOPE_RETENTION_DAYS`, 기본 30일) — 수집 직후 마감일이 유예 기간보다 더 지난
+  공고를 삭제하고 `VACUUM`으로 파일 크기를 반납한다(SQLite는 DELETE만으로는 파일이 줄지 않는다).
+  - **삭제 제외**: 북마크(★)한 공고, 마감일이 `NULL`인 공고(상시·수시 모집이거나 원본 미제공 —
+    지나간 공고가 아니라 아직 유효한 공고다).
+  - 스케줄러 수집과 대시보드 수동 수집 모두에 적용. 정리 실패는 경고만 남기고 수집을 망치지 않는다.
+  - 경계일은 보존한다(유예 마지막 날 마감 건은 남는다).
+- 헬스체크 대시보드에 «보존 정책» KPI 카드, `/health`·`/api/status`에 `retention_days` 노출.
+- 화면 하단에 보존 기간과 «★로 저장하면 남는다»는 안내 추가(데이터를 지우는 정책이므로 반드시 고지).
+
+### Notes
+- 도입 시점 실측: 30일 기준 삭제 대상 **1건**뿐(DB 9.4MB, 1,893건). DB를 채운 지 얼마 안 돼
+  아직 만료분이 쌓이지 않았기 때문이며, **이 정책의 효과는 시간이 지나면서 나타난다.**
+  증가 주도 소스는 나라장터(전체의 87%)다.
+
 ## [0.4.0] - 2026-07-29
 
 기관(전문기관) 필터 추가
@@ -83,6 +102,7 @@ IRIS 수집 누락 해소 · NTIS 분석 계층 · 보드 UI 개편
 - 공고 게시판 — 유형·출처·관심분야 태그·마감임박 필터, 검색, 마감/최신 정렬.
 - 정기 수집 스케줄러(APScheduler)와 실패 알림(로그·Slack), Docker 배포 구성.
 
+[0.5.0]: https://github.com/seohyeoning/deepscope/releases/tag/v0.5.0
 [0.4.0]: https://github.com/seohyeoning/deepscope/releases/tag/v0.4.0
 [0.3.0]: https://github.com/seohyeoning/deepscope/releases/tag/v0.3.0
 [0.2.1]: https://github.com/seohyeoning/deepscope/releases/tag/v0.2.1

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -204,6 +204,57 @@ class SqliteRepository:
             )
             conn.commit()
             return len(stale)
+        finally:
+            conn.close()
+
+    def purge_expired(self, cutoff: date, *, keep_bookmarked: bool = True) -> int:
+        """마감일이 `cutoff` 이전인 공고를 지운다(리소스 관리용 보존 정책).
+
+        지우는 대상은 **마감일이 실제로 지난 공고뿐**이다.
+          - 마감일이 `NULL`인 공고는 건드리지 않는다. 상시·수시 모집이거나 원본이 마감일을
+            주지 않는 경우라서, 지나간 공고가 아니라 **아직 유효한 공고**다.
+          - 북마크한 공고는 사용자가 일부러 담아둔 것이므로 남긴다(`prune_missing`과 동일 원칙).
+
+        `deadline`은 ISO 8601 문자열(`YYYY-MM-DDTHH:MM:SS`)로 저장되므로 같은 형식의
+        날짜 문자열과의 사전식 비교가 곧 시간순 비교다. `cutoff`를 `'2026-07-01'`로 주면
+        `'2026-07-01T00:00:00'`은 더 크므로 살아남는다(경계일은 보존).
+        """
+        conn = self._connect()
+        try:
+            limit = cutoff.isoformat()
+            marked = (
+                {r["dedup_key"] for r in conn.execute("SELECT dedup_key FROM bookmarks")}
+                if keep_bookmarked else set()
+            )
+            doomed = [
+                r["dedup_key"]
+                for r in conn.execute(
+                    "SELECT dedup_key FROM notices "
+                    "WHERE deadline IS NOT NULL AND deadline < ?",
+                    (limit,),
+                )
+                if r["dedup_key"] not in marked
+            ]
+            if not doomed:
+                return 0
+            conn.executemany(
+                "DELETE FROM notices WHERE dedup_key = ?", [(k,) for k in doomed]
+            )
+            conn.commit()
+            return len(doomed)
+        finally:
+            conn.close()
+
+    def vacuum(self) -> None:
+        """삭제로 생긴 빈 페이지를 실제로 반납한다.
+
+        SQLite는 DELETE만으로는 파일이 줄지 않는다(빈 페이지를 재사용용으로 남긴다).
+        보존 정책으로 대량 삭제한 뒤에만 호출한다 — VACUUM은 파일 전체를 다시 쓰므로
+        매 수집마다 돌릴 작업이 아니다.
+        """
+        conn = self._connect()
+        try:
+            conn.execute("VACUUM")
         finally:
             conn.close()
 
