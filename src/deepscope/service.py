@@ -182,6 +182,21 @@ class NoticeBoardService:
             }),
         }
 
+    def purge_expired(self, retention_days: int, *, vacuum: bool = False) -> int:
+        """마감이 `retention_days` 이상 지난 공고를 정리한다. 지운 건수를 돌려준다.
+
+        `retention_days <= 0`이면 아무것도 하지 않는다(정책 비활성).
+        기준일은 한국 날짜다 — UTC로 계산하면 KST 00~09시에 하루 밀린다.
+        """
+        if retention_days <= 0:
+            return 0
+        cutoff = today_kst() - timedelta(days=retention_days)
+        removed = self.repository.purge_expired(cutoff)
+        # VACUUM은 파일 전체를 다시 쓰므로 실제로 지운 게 있을 때만 돌린다.
+        if removed and vacuum:
+            self.repository.vacuum()
+        return removed
+
     # --- 북마크 ---
     def bookmarks(self) -> Set[str]:
         getter = getattr(self.repository, "bookmarks", None)

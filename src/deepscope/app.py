@@ -78,6 +78,7 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
             "storage_path": settings.storage_path,
             "refresh_interval_hours": settings.refresh_interval_hours,
             "scheduler_enabled": settings.enable_scheduler,
+            "retention_days": settings.retention_days,
             **board_service.stats(),
         }
 
@@ -143,6 +144,7 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
             notices, board_service.facets(), filters, board_service.stats(),
             page=max(1, page), per_page=per_page,
             refresh_hours=settings.refresh_interval_hours,
+            retention_days=settings.retention_days,
             bookmarks=board_service.bookmarks(),
         )
 
@@ -152,12 +154,18 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
 
         저장소·네트워크를 건드리지 않는 정적 안내라 항상 200으로 응답한다.
         """
-        return render_guide(refresh_hours=settings.refresh_interval_hours)
+        return render_guide(
+            refresh_hours=settings.refresh_interval_hours,
+            retention_days=settings.retention_days,
+        )
 
     @app.get("/releases", response_class=HTMLResponse)
     def releases() -> str:
         """릴리즈 노트 — 버전별 변경 내역(Keep a Changelog + SemVer)."""
-        return render_releases(refresh_hours=settings.refresh_interval_hours)
+        return render_releases(
+            refresh_hours=settings.refresh_interval_hours,
+            retention_days=settings.retention_days,
+        )
 
     @app.get("/bookmark/{dedup_key}")
     def toggle_bookmark(dedup_key: str, request: Request):
@@ -215,6 +223,7 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
             board_service.source_status(),
             board_service.source_coverage(),
             refresh_hours=settings.refresh_interval_hours,
+            retention_days=settings.retention_days,
             scheduler_enabled=settings.enable_scheduler,
             storage_path=settings.storage_path,
             adapters=[a.name for a in build_default_runner(board_service, settings).adapters],
@@ -237,6 +246,10 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
                 raise HTTPException(status_code=404, detail=f"알 수 없는 소스: {source}")
         result = runner.run()
         summary = " / ".join(r.summary() for r in result.results)
+        # 수동 수집도 스케줄러와 같은 보존 정책을 적용해, 오래 지난 공고가 쌓이지 않게 한다.
+        removed = board_service.purge_expired(settings.retention_days, vacuum=True)
+        if removed:
+            summary += f" / 정리 {removed}건(마감 {settings.retention_days}일 초과)"
         return RedirectResponse(
             f"/status?ran={quote_plus(source or '전체')}&msg={quote_plus(summary[:400])}",
             status_code=303,
@@ -250,6 +263,7 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
             "healthy": all(s["ok"] for s in sources) if sources else None,
             "scheduler_enabled": settings.enable_scheduler,
             "refresh_interval_hours": settings.refresh_interval_hours,
+            "retention_days": settings.retention_days,
             "sources": sources,
             "coverage": board_service.source_coverage(),
             **board_service.stats(),

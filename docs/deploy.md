@@ -38,12 +38,18 @@ docker compose logs -f deepscope      # 수집 로그 확인
 | `DEEPSCOPE_STORAGE_PATH` | `data/deepscope.db` | SQLite 경로(컨테이너: `/data/deepscope.db`) |
 | `DEEPSCOPE_REFRESH_HOURS` | `6` | 수집 주기(시간) |
 | `DEEPSCOPE_ENABLE_SCHEDULER` | (꺼짐) | `1`이면 앱 기동 시 정기 수집 시작 |
+| `DEEPSCOPE_RETENTION_DAYS` | `30` | 마감 후 이 일수가 지난 공고를 수집 직후 삭제(0 이하면 미삭제) |
 | `DEEPSCOPE_DATA_GO_KR_KEY` | — | 공공데이터포털 인증키(나라장터 등) |
 | `DEEPSCOPE_BIZINFO_CRTFC_KEY` | — | 기업마당 인증키 |
 | `DEEPSCOPE_SLACK_WEBHOOK` | — | 선택: 수집 실패 알림 |
 
 ## 운영 메모
 - 스케줄러는 기동 즉시 1회 수집 후 `REFRESH_HOURS` 간격으로 반복한다.
+- **보존 정책**: 수집이 끝나면 마감일이 `RETENTION_DAYS`보다 더 지난 공고를 삭제하고 `VACUUM`으로
+  파일 크기를 반납한다(SQLite는 DELETE만으로는 파일이 줄지 않는다). 삭제 대상에서 제외되는 것:
+  **북마크(★)한 공고**와 **마감일이 없는 공고**(상시·수시 모집이거나 원본이 마감일 미제공).
+  정리 실패는 경고만 남기고 수집 결과에 영향을 주지 않는다.
+  주 증가 요인은 나라장터(전체의 87%)이며, 마감이 지나면서 이 정책으로 회수된다.
 - 소스별 실패는 격리되어 나머지 수집을 막지 않으며, 실패 요약이 로그(및 Slack)로 남는다.
 - 인증키는 **절대 이미지/저장소에 포함하지 않는다**(`.dockerignore`/`.gitignore`로 `.env`·`api_key.txt` 제외).
 - 고도화 백로그: 전송 재시도 견고화, NTIS 등 미연계 기관 연동, 관리형 Postgres 전환.

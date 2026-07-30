@@ -39,13 +39,32 @@ class CollectionScheduler:
         self._scheduler = BackgroundScheduler(timezone="UTC")
 
     def run_once(self) -> CollectionRunResult:
-        """수집 1회 실행 + 로그 + 실패 알림."""
+        """수집 1회 실행 + 보존 정책 정리 + 로그 + 실패 알림."""
         result = self.runner.run()
         logger.info("수집 결과 | %s", result.report().replace("\n", " | "))
+        self.purge_once()
         if result.failures:
             lines = "\n".join(f.summary() for f in result.failures)
             self._alerter(f"[DeepScope] 수집 실패 소스 {len(result.failures)}개\n{lines}")
         return result
+
+    def purge_once(self) -> int:
+        """마감이 오래 지난 공고를 정리한다(수집 직후 실행).
+
+        수집과 분리해 두어 실패해도 수집 결과를 잃지 않는다 — 정리는 부가 작업이므로
+        예외가 나도 알림까지 막지 않고 경고만 남긴다.
+        """
+        days = self.settings.retention_days
+        if days <= 0:
+            return 0
+        try:
+            removed = self.service.purge_expired(days, vacuum=True)
+        except Exception:  # noqa: BLE001 - 정리 실패가 수집을 망치지 않게 한다
+            logger.warning("보존 정책 정리 실패(수집은 정상)", exc_info=True)
+            return 0
+        if removed:
+            logger.info("보존 정책 정리 | 마감 %d일 초과 공고 %d건 삭제", days, removed)
+        return removed
 
     def start(self) -> None:
         """즉시 1회 + 이후 주기 실행을 백그라운드로 시작."""

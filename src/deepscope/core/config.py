@@ -41,6 +41,10 @@ class Settings:
     ntis_key: str = os.getenv("DEEPSCOPE_NTIS_KEY", "")
     # 운영: 앱 기동 시 정기 수집 스케줄러 실행 여부(컨테이너 배포용). 기본 꺼짐.
     enable_scheduler: bool = os.getenv("DEEPSCOPE_ENABLE_SCHEDULER", "").lower() in {"1", "true", "yes", "on"}
+    # 보존 정책: 마감일이 이 일수보다 더 지난 공고는 수집 후 정리한다(디스크·조회 성능 관리).
+    # 0 이하면 정리하지 않는다. 마감 직후에도 결과 발표·참고 목적으로 잠깐 보게 되므로
+    # 기본 30일의 유예를 둔다. 북마크한 공고와 마감일 없는 공고는 대상이 아니다.
+    retention_days: int = int(os.getenv("DEEPSCOPE_RETENTION_DAYS", "30"))
     # 실패 알림용 Slack Incoming Webhook (선택). 미설정 시 로그만 남긴다.
     slack_webhook: str = os.getenv("DEEPSCOPE_SLACK_WEBHOOK", "")
 

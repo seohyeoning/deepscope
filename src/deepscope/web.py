@@ -427,9 +427,15 @@ def _pager(filters: Dict[str, object], page: int, pages: int, per_page: int, tot
     )
 
 
-def _footer(refresh_hours: int) -> str:
-    """화면 하단 안내: 유사과제 기준·출처·수집 주기·저작권·피드백."""
+def _footer(refresh_hours: int, retention_days: int = 0) -> str:
+    """화면 하단 안내: 유사과제 기준·출처·수집 주기·보존 기간·저작권·피드백."""
     esc = html.escape
+    retention = (
+        f"<div style=\"margin-top:6px\">마감이 <b>{retention_days}일</b> 넘게 지난 공고는 "
+        "자동으로 정리됩니다. 계속 보관하려면 <b>☆ 를 눌러 관심 공고로 저장</b>해 두세요 — "
+        "관심 공고는 마감이 지나도 지워지지 않습니다.</div>"
+        if retention_days > 0 else ""
+    )
     rows = "".join(
         f"<li><b>{esc(name)}</b>"
         + (f" <span class=\"muted\">({esc(full)})</span>" if full else "")
@@ -459,6 +465,7 @@ def _footer(refresh_hours: int) -> str:
     <a href="/status">헬스체크 대시보드</a>에서 확인할 수 있습니다.
     <div style="margin-top:6px">마감일이 <b>—</b> 로 표시되는 공고는 상시·예산소진시
     모집이거나, 원본이 마감일을 제공하지 않는 경우입니다.</div>
+    {retention}
   </div>
 </div>
 <div class="copy">
@@ -501,6 +508,7 @@ def render_board(
     page: int = 1,
     per_page: int = DEFAULT_PAGE_SIZE,
     refresh_hours: int = 6,
+    retention_days: int = 0,
     bookmarks: Optional[set] = None,
 ) -> str:
     """공고 목록 화면. `notices`는 필터링된 **전체** 목록이며 여기서 페이지를 자른다."""
@@ -727,7 +735,7 @@ def render_board(
 </div>
 {body}
 {_pager(filters, page, pages, per_page, total_filtered)}
-{_footer(refresh_hours)}
+{_footer(refresh_hours, retention_days)}
 </body></html>"""
 
 
@@ -861,7 +869,7 @@ def render_insights(notice: ProjectNotice, insights) -> str:
 </body></html>"""
 
 
-def render_releases(refresh_hours: int = 6) -> str:
+def render_releases(refresh_hours: int = 6, retention_days: int = 0) -> str:
     """릴리즈 노트(`/releases`).
 
     포맷은 Keep a Changelog + SemVer를 따르며 내용은 `release_notes.RELEASES`가 단일
@@ -897,11 +905,11 @@ def render_releases(refresh_hours: int = 6) -> str:
   기록 형식은 <a href="https://keepachangelog.com/ko/1.1.0/" target="_blank" rel="noopener">Keep a Changelog</a>를 따릅니다.</p>
 {"".join(cards)}
 </main>
-{_footer(refresh_hours)}
+{_footer(refresh_hours, retention_days)}
 </body></html>"""
 
 
-def render_guide(refresh_hours: int = 6) -> str:
+def render_guide(refresh_hours: int = 6, retention_days: int = 0) -> str:
     """수집 범위 안내 페이지(`/guide`).
 
     "이 도구가 무엇을 못 담는지"를 밝히는 화면이다. 수집 범위를 모르면 사용자는
@@ -970,7 +978,7 @@ def render_guide(refresh_hours: int = 6) -> str:
   지원 가능한 공고 목록이 아니라, 이 분야에 어떤 연구가 있었는지 훑어보는 용도입니다.
 </p>
 </main>
-{_footer(refresh_hours)}
+{_footer(refresh_hours, retention_days)}
 </body></html>"""
 
 
@@ -997,6 +1005,7 @@ def render_status(
     coverage: List[Dict[str, Any]],
     *,
     refresh_hours: int = 6,
+    retention_days: int = 0,
     scheduler_enabled: bool = False,
     storage_path: str = "",
     adapters: Optional[List[str]] = None,
@@ -1050,6 +1059,13 @@ def render_status(
         f'<div class="card"><h3><span class="dot {sched_dot}"></span>스케줄러</h3>'
         f'<div class="kpi">{esc(sched_txt)}</div>'
         f'<div class="muted">DEEPSCOPE_ENABLE_SCHEDULER</div></div>',
+        # 보존 정책은 데이터를 실제로 지우므로 어떤 값으로 돌고 있는지 화면에서 보여야 한다.
+        f'<div class="card"><h3>보존 정책</h3>'
+        f'<div class="kpi">{esc(f"마감 +{retention_days}일") if retention_days > 0 else "보관"}</div>'
+        f'<div class="muted">'
+        + (f"이후 자동 삭제 · 관심 공고(★)와 마감일 없는 공고는 제외"
+           if retention_days > 0 else "정리하지 않음 (DEEPSCOPE_RETENTION_DAYS)")
+        + "</div></div>",
     ])
 
     # --- 소스별 카드 ---
@@ -1153,5 +1169,5 @@ def render_status(
 <div class="grid">{"".join(cards)}</div>
 {hint}
 {table}
-{_footer(refresh_hours)}
+{_footer(refresh_hours, retention_days)}
 </body></html>"""

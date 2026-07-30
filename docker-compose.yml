@@ -14,4 +14,6 @@ services:
       DEEPSCOPE_STORAGE_PATH: /data/deepscope.db
       DEEPSCOPE_ENABLE_SCHEDULER: "1"
       DEEPSCOPE_REFRESH_HOURS: "6"
+      # 마감 후 30일 지난 공고는 자동 정리(북마크·마감일 없는 공고는 제외)
+      DEEPSCOPE_RETENTION_DAYS: "30"
     restart: unless-stopped
