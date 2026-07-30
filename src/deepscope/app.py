@@ -85,6 +85,8 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
     def list_notices(
         category: str | None = None,
         source: str | None = None,
+        ministry: str | None = None,
+        agency: str | None = None,
         tag: list[str] | None = Query(default=None),
         q: str | None = None,
         due: str | None = None,
@@ -92,17 +94,19 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
         sort: str = "published",
     ) -> dict:
         notices = board_service.list_notices(
-            category=category, source=source, tag=tag, query=q,
+            category=category, source=source, ministry=ministry, agency=agency,
+            tag=tag, query=q,
             deadline_within_days=_deadline_within(due),
             relevant_only=bool(relevant), sort=sort,
         )
         return {"count": len(notices), "notices": [n.to_dict() for n in notices]}
 
     def _filtered(
-        category, source, ministry, tag, q, due, new, relevant, marked, sort
+        category, source, ministry, agency, tag, q, due, new, relevant, marked, sort
     ):
         return board_service.list_notices(
-            category=category, source=source, ministry=ministry, tag=tag, query=q,
+            category=category, source=source, ministry=ministry, agency=agency,
+            tag=tag, query=q,
             deadline_within_days=_deadline_within(due),
             new_within_days=_new_within(new),
             relevant_only=bool(relevant), bookmarked_only=bool(marked), sort=sort,
@@ -113,6 +117,7 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
         category: str | None = None,
         source: str | None = None,
         ministry: str | None = None,
+        agency: str | None = None,
         # 관심분야는 복수 선택 — ?tag=AI&tag=의료 형태로 받는다.
         tag: list[str] | None = Query(default=None),
         q: str | None = None,
@@ -124,12 +129,14 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
         page: int = 1,
         per: int = DEFAULT_PAGE_SIZE,
     ) -> str:
-        notices = _filtered(category, source, ministry, tag, q, due, new, relevant, marked, sort)
+        notices = _filtered(
+            category, source, ministry, agency, tag, q, due, new, relevant, marked, sort
+        )
         # 임의의 per 값으로 전체를 한 번에 긁어가지 못하도록 허용치로 제한한다.
         per_page = per if per in PAGE_SIZES else DEFAULT_PAGE_SIZE
         filters = {
             "category": category, "source": source, "ministry": ministry,
-            "tag": tag or [], "q": q, "due": due, "new": new,
+            "agency": agency, "tag": tag or [], "q": q, "due": due, "new": new,
             "relevant": relevant, "marked": marked, "sort": sort,
         }
         return render_board(
@@ -166,6 +173,7 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
         category: str | None = None,
         source: str | None = None,
         ministry: str | None = None,
+        agency: str | None = None,
         tag: list[str] | None = Query(default=None),
         q: str | None = None,
         due: str | None = None,
@@ -175,7 +183,9 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
         sort: str = "deadline",
     ) -> Response:
         """현재 필터 결과를 CSV로. 팀 공유·엑셀 편집용."""
-        notices = _filtered(category, source, ministry, tag, q, due, new, relevant, marked, sort)
+        notices = _filtered(
+            category, source, ministry, agency, tag, q, due, new, relevant, marked, sort
+        )
         stamp = utc_now().strftime("%Y%m%d")
         # Excel이 UTF-8을 인식하도록 BOM을 붙인다(없으면 한글이 깨진다).
         body = "﻿" + board_service.to_csv(notices)

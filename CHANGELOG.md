@@ -9,6 +9,22 @@
 > 이 파일과 [`src/deepscope/release_notes.py`](src/deepscope/release_notes.py)의 버전 목록은
 > 테스트로 동기화를 검증합니다.
 
+## [0.4.0] - 2026-07-29
+
+기관(전문기관) 필터 추가
+
+### Added
+- **기관 필터**(`?agency=`) — 사업을 관리·주관하는 전문기관으로 공고를 걸러 본다.
+  한국연구재단·중소기업기술정보진흥원·한국보건산업진흥원·과학치안진흥센터 등 109개 기관.
+  `/`·`/export.csv`·`/api/notices` 모두 지원.
+
+### Changed
+- **부처 필터는 실제 부처만 유지.** 위 기관들은 부처가 아니라 부처 산하 전문기관이라
+  (`ministry`가 아닌 `agency` 필드) 한 드롭다운에 섞으면 두 층위가 뒤섞인다. 별도 필터로 분리하고
+  각 드롭다운에 적용 범위 설명을 툴팁으로 붙였다(부처는 IRIS 공고에만 값이 있다).
+- 나라장터 발주기관(`dminsttNm` — 지자체·병원·학교 등 **935종**, 대부분 1건)은 기관 드롭다운
+  후보에서 제외(`DEMAND_SIDE_AGENCY_SOURCES`). 필터 자체는 이름을 받으므로 URL·검색으로는 조회 가능.
+
 ## [0.3.0] - 2026-07-29
 
 사용 안내 페이지 신설 · 목록에 원본 상세정보 표시 · 필터 토글
@@ -67,6 +83,7 @@ IRIS 수집 누락 해소 · NTIS 분석 계층 · 보드 UI 개편
 - 공고 게시판 — 유형·출처·관심분야 태그·마감임박 필터, 검색, 마감/최신 정렬.
 - 정기 수집 스케줄러(APScheduler)와 실패 알림(로그·Slack), Docker 배포 구성.
 
+[0.4.0]: https://github.com/seohyeoning/deepscope/releases/tag/v0.4.0
 [0.3.0]: https://github.com/seohyeoning/deepscope/releases/tag/v0.3.0
 [0.2.1]: https://github.com/seohyeoning/deepscope/releases/tag/v0.2.1
 [0.2.0]: https://github.com/seohyeoning/deepscope/releases/tag/v0.2.0

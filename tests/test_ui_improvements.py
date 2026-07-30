@@ -258,6 +258,90 @@ def test_detail_limits_pair_count() -> None:
     assert len(notice_details(notice, limit=2)) == 2
 
 
+# --- 기관(전문기관) 필터 ----------------------------------------------------
+def _agency_svc(tmp_path: Path) -> NoticeBoardService:
+    """실제 데이터 구조를 모사: IRIS는 전문기관, 나라장터는 발주(수요)기관."""
+    svc = NoticeBoardService(SqliteRepository(tmp_path / "agc.db"))
+    rows = [
+        ("한국연구재단", "과학기술정보통신부", "IRIS"),
+        ("중소기업기술정보진흥원", "중소벤처기업부", "IRIS"),
+        ("과학치안진흥센터", "경찰청", "IRIS"),
+        ("한국보건산업진흥원", None, "한국보건산업진흥원"),
+        ("청양군산림조합", None, "나라장터"),
+        ("서울주택도시개발공사", None, "나라장터"),
+    ]
+    for i, (agency, ministry, source) in enumerate(rows):
+        svc.ingest(ProjectNotice(
+            id=f"g{i}", title=f"{agency} 공고 {i}", source=source,
+            source_url=f"https://example.com/g{i}", category="R&D", notice_type="R&D",
+            published_at=utc_now(), agency=agency, ministry=ministry,
+            deadline=utc_now() + timedelta(days=i + 1),
+        ))
+    return svc
+
+
+def test_agency_facet_includes_managing_agencies(tmp_path: Path) -> None:
+    """사용자가 지목한 전문기관들이 기관 필터 목록에 있어야 한다."""
+    agencies = _agency_svc(tmp_path).facets()["agencies"]
+    for name in ("한국연구재단", "중소기업기술정보진흥원", "과학치안진흥센터",
+                 "한국보건산업진흥원"):
+        assert name in agencies, (name, agencies)
+
+
+def test_agency_facet_excludes_narajangteo_demand_side(tmp_path: Path) -> None:
+    """나라장터 발주기관은 935종에 달해 드롭다운에서 뺀다(검색으로는 찾을 수 있다)."""
+    agencies = _agency_svc(tmp_path).facets()["agencies"]
+    assert "청양군산림조합" not in agencies
+    assert "서울주택도시개발공사" not in agencies
+
+
+def test_agency_filter_narrows_results(tmp_path: Path) -> None:
+    svc = _agency_svc(tmp_path)
+    got = svc.list_notices(agency="한국연구재단")
+    assert [n.agency for n in got] == ["한국연구재단"]
+    # 대소문자·공백 차이는 흡수한다
+    assert len(svc.list_notices(agency="  한국연구재단  ")) == 1
+
+
+def test_agency_filter_still_accepts_excluded_names(tmp_path: Path) -> None:
+    """드롭다운에서 뺐을 뿐, URL로 넘긴 발주기관도 조회는 돼야 한다."""
+    svc = _agency_svc(tmp_path)
+    assert len(svc.list_notices(agency="청양군산림조합")) == 1
+
+
+def test_board_renders_agency_dropdown(tmp_path: Path) -> None:
+    client = TestClient(create_app(_agency_svc(tmp_path)))
+    body = client.get("/").text
+    assert 'name="agency"' in body
+    assert "전체 기관" in body
+    for name in ("한국연구재단", "과학치안진흥센터"):
+        assert f'<option value="{name}"' in body, name
+
+
+def test_board_agency_filter_end_to_end(tmp_path: Path) -> None:
+    client = TestClient(create_app(_agency_svc(tmp_path)))
+    body = client.get("/?agency=한국연구재단").text
+    assert body.count('class="title"') == 1
+    assert "한국연구재단 공고 0" in body
+    # 초기화 배지에 필터 1개가 잡혀야 한다
+    assert "초기화 <b>1</b>" in body
+
+
+def test_agency_filter_survives_csv_and_api(tmp_path: Path) -> None:
+    client = TestClient(create_app(_agency_svc(tmp_path)))
+    csv_body = client.get("/export.csv?agency=한국연구재단").text
+    assert csv_body.count("한국연구재단") >= 1
+    assert "청양군산림조합" not in csv_body
+    assert client.get("/api/notices?agency=과학치안진흥센터").json()["count"] == 1
+
+
+def test_ministry_dropdown_keeps_only_real_ministries(tmp_path: Path) -> None:
+    """전문기관을 부처 목록에 섞지 않는다(두 층위가 뒤섞이면 뭘 고르는지 알 수 없다)."""
+    facets = _agency_svc(tmp_path).facets()
+    assert "한국연구재단" not in facets["ministries"]
+    assert set(facets["ministries"]) == {"과학기술정보통신부", "중소벤처기업부", "경찰청"}
+
+
 # --- 릴리즈 노트 -----------------------------------------------------------
 def test_releases_page_lists_every_version(tmp_path: Path) -> None:
     body = TestClient(create_app(_svc(tmp_path))).get("/releases").text

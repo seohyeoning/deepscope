@@ -9,6 +9,16 @@ from .core.storage import SqliteRepository
 from .models import ProjectNotice, today_kst, utc_now
 
 
+#: `agency`가 «전문기관·주관기관»이 아니라 «수요기관»(발주 주체)인 소스.
+#:
+#: 나라장터 입찰공고의 `agency`는 발주한 지자체·병원·학교(`dminsttNm`)라서 실측 935종에
+#: 달하고 대부분 1건짜리다(서울주택도시개발공사·청양군산림조합·전남대학교병원 …).
+#: 기관 드롭다운에 넣으면 목록이 못 쓸 정도로 길어지고, «한국연구재단처럼 R&D를 관리하는
+#: 전문기관을 고르고 싶다»는 사용자 의도와도 어긋난다. 그래서 드롭다운 후보에서만 뺀다
+#: — 필터 자체는 어떤 이름이든 받고, 검색창(q)으로도 여전히 찾을 수 있다.
+DEMAND_SIDE_AGENCY_SOURCES = {"나라장터"}
+
+
 def posted_on(notice: ProjectNotice) -> Optional[date]:
     """공고가 '새로 나온' 날짜. 게시일이 없으면 우리가 처음 수집한 날로 대체한다."""
     if notice.published_at:
@@ -52,6 +62,7 @@ class NoticeBoardService:
         tag: str | Sequence[str] | None = None,
         source: str | None = None,
         ministry: str | None = None,
+        agency: str | None = None,
         query: str | None = None,
         deadline_within_days: int | None = None,
         new_within_days: int | None = None,
@@ -79,6 +90,12 @@ class NoticeBoardService:
         if ministry:
             wanted = ministry.strip().lower()
             notices = [n for n in notices if (n.ministry or "").strip().lower() == wanted]
+        if agency:
+            # 전문기관/주관기관(한국연구재단·중소기업기술정보진흥원 등) 기준 필터.
+            # 드롭다운 목록은 facets()가 좁혀 주지만, 필터 자체는 어떤 기관 이름이든
+            # 받아들인다(URL로 직접 넘긴 나라장터 수요기관도 조회되게).
+            wanted = agency.strip().lower()
+            notices = [n for n in notices if (n.agency or "").strip().lower() == wanted]
         if bookmarked_only:
             marked = self.bookmarks()
             notices = [n for n in notices if n.dedup_key in marked]
@@ -157,6 +174,12 @@ class NoticeBoardService:
             "categories": sorted({n.category for n in notices}),
             "tags": sorted({t for n in notices for t in n.tags}),
             "ministries": sorted({n.ministry for n in notices if n.ministry}),
+            "agencies": sorted({
+                n.agency.strip()
+                for n in notices
+                if n.agency and n.agency.strip()
+                and n.source not in DEMAND_SIDE_AGENCY_SOURCES
+            }),
         }
 
     # --- 북마크 ---
