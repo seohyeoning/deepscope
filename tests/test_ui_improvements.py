@@ -12,7 +12,7 @@ from src.deepscope.app import create_app
 from src.deepscope.core.storage import SqliteRepository
 from src.deepscope.models import ProjectNotice, utc_now
 from src.deepscope.notice_detail import notice_details
-from src.deepscope.release_notes import CURRENT_VERSION, RELEASES
+from src.deepscope.release_notes import CURRENT_VERSION, PUBLIC_RELEASES, RELEASES
 from src.deepscope.service import NoticeBoardService
 from src.deepscope.sources_catalog import COLLECTED, MISSING
 
@@ -343,12 +343,17 @@ def test_ministry_dropdown_keeps_only_real_ministries(tmp_path: Path) -> None:
 
 
 # --- 릴리즈 노트 -----------------------------------------------------------
-def test_releases_page_lists_every_version(tmp_path: Path) -> None:
+def test_releases_page_lists_only_public_versions(tmp_path: Path) -> None:
     body = TestClient(create_app(_svc(tmp_path))).get("/releases").text
-    for rel in RELEASES:
+    for rel in PUBLIC_RELEASES:
         assert f"v{rel.version}" in body, rel.version
         assert rel.date in body, rel.version
-    assert "최신" in body
+    assert "v1.0.0" in body
+    assert "v0.5.0" not in body
+    assert "v0.1.0" not in body
+    assert "최신 노트" in body
+    assert f"현재 운영 중인 버전은 <b>v{CURRENT_VERSION}</b>" in body
+    assert f'<span class="v">v{CURRENT_VERSION}</span>' not in body
 
 
 def test_footer_shows_current_version_linking_releases(tmp_path: Path) -> None:
@@ -380,4 +385,5 @@ def test_release_notes_carry_no_markdown_markup() -> None:
 def test_releases_are_ordered_newest_first() -> None:
     versions = [tuple(int(p) for p in r.version.split(".")) for r in RELEASES]
     assert versions == sorted(versions, reverse=True), versions
-    assert RELEASES[0].version == CURRENT_VERSION
+    current = tuple(int(part) for part in CURRENT_VERSION.split("."))
+    assert versions[0] <= current

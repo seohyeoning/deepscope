@@ -8,7 +8,7 @@ from urllib.parse import quote_plus
 
 from .models import ProjectNotice, today_kst, utc_now
 from .notice_detail import notice_details
-from .release_notes import CURRENT_VERSION, RELEASES
+from .release_notes import CURRENT_VERSION, PUBLIC_RELEASES
 from .sources_catalog import COLLECTED, MISSING
 
 #: 페이지당 표시 개수 선택지
@@ -872,19 +872,19 @@ def render_insights(notice: ProjectNotice, insights) -> str:
 def render_releases(refresh_hours: int = 6, retention_days: int = 0) -> str:
     """릴리즈 노트(`/releases`).
 
-    포맷은 Keep a Changelog + SemVer를 따르며 내용은 `release_notes.RELEASES`가 단일
-    출처다(저장소의 `CHANGELOG.md`와 같은 값).
+    포맷은 Keep a Changelog + SemVer를 따르며 정식 릴리즈인 v1.0.0 이상만 표시한다.
+    전체 개발 이력은 저장소의 `CHANGELOG.md`에 보존한다.
     """
     esc = html.escape
     cards: List[str] = []
-    for index, rel in enumerate(RELEASES):
+    for index, rel in enumerate(PUBLIC_RELEASES):
         blocks = "".join(
             f"<h4>{esc(label)}</h4><ul>"
             + "".join(f"<li>{esc(item)}</li>" for item in items)
             + "</ul>"
             for label, items in rel.sections
         )
-        latest = ' <span class="new">최신</span>' if index == 0 else ""
+        latest = ' <span class="new">최신 노트</span>' if index == 0 else ""
         cards.append(
             f'<div class="rel{" latest" if index == 0 else ""}">'
             f'<div class="head"><span class="v">v{esc(rel.version)}</span>'
