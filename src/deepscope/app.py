@@ -27,6 +27,7 @@ from .web import (
     render_status,
 )
 from .release_notes import CURRENT_VERSION
+from .sources_catalog import COLLECTED
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -78,6 +79,7 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
             "storage_path": settings.storage_path,
             "refresh_interval_hours": settings.refresh_interval_hours,
             "scheduler_enabled": settings.enable_scheduler,
+            "manual_collection_enabled": settings.enable_manual_collection,
             "retention_days": settings.retention_days,
             **board_service.stats(),
         }
@@ -227,6 +229,8 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
             scheduler_enabled=settings.enable_scheduler,
             storage_path=settings.storage_path,
             adapters=[a.name for a in build_default_runner(board_service, settings).adapters],
+            known_sources=[source.name for source in COLLECTED],
+            manual_collection_enabled=settings.enable_manual_collection,
             last_result=(ran, msg) if ran else None,
         )
 
@@ -239,6 +243,8 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
         소스는 폼 본문이 아니라 **쿼리 파라미터**로 받는다 — 폼 본문을 쓰면
         `python-multipart` 의존성이 추가로 필요해진다.
         """
+        if not settings.enable_manual_collection:
+            raise HTTPException(status_code=503, detail="수동 수집 기능이 비활성화되어 있습니다.")
         runner = build_default_runner(board_service, settings)
         if source:
             runner.adapters = [a for a in runner.adapters if a.name == source]
@@ -262,6 +268,7 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
         return {
             "healthy": all(s["ok"] for s in sources) if sources else None,
             "scheduler_enabled": settings.enable_scheduler,
+            "manual_collection_enabled": settings.enable_manual_collection,
             "refresh_interval_hours": settings.refresh_interval_hours,
             "retention_days": settings.retention_days,
             "sources": sources,

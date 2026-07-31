@@ -73,6 +73,51 @@ COLLECTED: List[CollectedSource] = [
         caveat="원본이 마감일을 구조화해 제공하지 않아, 제목에서 날짜를 읽어낼 수 있을 때만 "
                "마감일이 채워진다. 마감일이 «—» 인 건은 원문을 직접 확인해야 한다.",
     ),
+    CollectedSource(
+        name="SMTECH",
+        org="중소기업기술개발사업 종합관리시스템 (중소벤처기업부)",
+        method="웹 목록 수집 (robots 허용 범위)",
+        scope="중소기업 R&D 사업공고",
+        site="https://www.smtech.go.kr",
+    ),
+    CollectedSource(
+        name="중소기업기술정보진흥원",
+        org="TIPA (중소벤처기업부)",
+        method="웹 목록 수집 (robots 허용 범위)",
+        scope="TIPA 자체 모집·지원 공지",
+        site="https://www.tipa.or.kr",
+        caveat="R&D 지원사업 원문은 SMTECH에서 별도로 수집한다.",
+    ),
+    CollectedSource(
+        name="과학기술사업화진흥원",
+        org="COMPA (과학기술정보통신부)",
+        method="웹 목록 수집 (robots 허용 범위)",
+        scope="과학기술 사업화 사업공고",
+        site="https://www.compa.re.kr",
+    ),
+    CollectedSource(
+        name="한국에너지기술평가원",
+        org="KETEP (산업통상자원부)",
+        method="웹 목록 수집",
+        scope="에너지 R&D 사업공고·수요조사",
+        site="https://www.ketep.re.kr",
+    ),
+    CollectedSource(
+        name="식품의약품안전처",
+        org="MFDS",
+        method="웹 목록 수집 (robots 허용 범위)",
+        scope="식약처 공고 게시판",
+        site="https://www.mfds.go.kr",
+        caveat="행정 공고도 포함되므로 관심분야 태그와 검색 필터를 함께 사용해야 한다.",
+    ),
+    CollectedSource(
+        name="K-Startup",
+        org="창업진흥원 (중소벤처기업부)",
+        method="공공데이터포털 공식 API",
+        scope="창업·사업화 지원사업 공고",
+        site="https://www.k-startup.go.kr",
+        caveat="해당 API 활용신청 후 K-Startup 전용 인증키가 설정된 환경에서만 수집한다.",
+    ),
 ]
 
 #: 수집하지 못하는 소스 — **사용자가 직접 봐야 하는 사이트**.
@@ -109,13 +154,6 @@ MISSING: List[MissingSource] = [
         reason="robots.txt 전면 차단으로 크롤링하지 않는다.",
         matters="AI·엣지AI·AI반도체(K-클라우드·뉴로모픽·PIM)·양자·6G R&D의 주 게시처다. "
                 "다만 대부분은 IRIS에도 함께 올라온다.",
-    ),
-    MissingSource(
-        name="K-Startup",
-        org="창업진흥원",
-        site="https://www.k-startup.go.kr",
-        reason="공공데이터포털 API가 존재하지만 아직 연동하지 않았다(백로그).",
-        matters="창업·사업화·실증형 공고. 기업마당과 겹치는 부분이 있으나 전부는 아니다.",
     ),
     MissingSource(
         name="NIPA · NIA / AI Hub",

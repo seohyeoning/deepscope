@@ -23,19 +23,57 @@ class Release:
     added: List[str] = field(default_factory=list)
     changed: List[str] = field(default_factory=list)
     fixed: List[str] = field(default_factory=list)
+    planned: List[str] = field(default_factory=list)
 
     @property
     def sections(self) -> List[tuple[str, List[str]]]:
         """(구분 라벨, 항목들) — 비어 있는 구분은 건너뛴다."""
         return [
             (label, items)
-            for label, items in (("추가", self.added), ("변경", self.changed), ("수정", self.fixed))
+            for label, items in (
+                ("추가", self.added),
+                ("변경", self.changed),
+                ("수정", self.fixed),
+                ("향후 예정", self.planned),
+            )
             if items
         ]
 
 
 #: 최신 버전이 맨 앞. 사용자에게 보이는 순서와 같다.
 RELEASES: List[Release] = [
+    Release(
+        version="1.1.0",
+        date="2026-07-31",
+        summary="공고 연동 범위 확대와 운영 헬스체크 개선",
+        added=[
+            "SMTECH, 중소기업기술정보진흥원, 과학기술사업화진흥원, "
+            "한국에너지기술평가원, 식품의약품안전처 공고 수집을 추가했습니다.",
+            "K-Startup 공식 OpenAPI 어댑터를 추가했습니다. 공공데이터포털에서 해당 API를 "
+            "활용신청한 뒤 전용 인증키를 설정하면 활성화됩니다.",
+            "화면 오른쪽 상단 헬스체크 옆에 릴리즈 정보 링크를 추가했습니다.",
+        ],
+        changed=[
+            "헬스체크에 수집 이력이 없는 신규 소스도 모두 표시해 설정·운영 상태를 확인할 수 있습니다.",
+            "운영 중 중복 실행과 장시간 요청을 피하기 위해 수동 수집 기능을 우선 비활성화했습니다.",
+            "Docker 이미지와 컨테이너 이름에 릴리즈 버전을 표시합니다.",
+        ],
+        planned=[
+            "NIPA, NIA·AI Hub, AICA와 지자체·지역 진흥원 공고를 순차적으로 검토합니다.",
+            "기관별 수집 성공률과 응답 구조 변경을 더 빠르게 발견하는 모니터링을 강화합니다.",
+            "공고 제목에서 저장된 상세정보를 바로 확인하는 가벼운 미리보기 카드를 검토합니다.",
+        ],
+    ),
+    Release(
+        version="1.0.0",
+        date="2026-07-30",
+        summary="첫 정식 릴리즈 — 공고 수집·분류·헬스체크 운영 기준선",
+        added=[
+            "IRIS, 기업마당, 나라장터, 한국보건산업진흥원 공고를 한 화면에서 수집·검색합니다.",
+            "관심분야 태그, 부처·기관 필터, 마감일 정렬, 관심 공고, CSV 내보내기를 제공합니다.",
+            "정기 수집과 소스별 헬스체크, 보존 정책, NTIS 유사과제 조회를 제공합니다.",
+        ],
+    ),
     Release(
         version="0.5.0",
         date="2026-07-30",

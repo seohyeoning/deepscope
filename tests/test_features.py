@@ -335,21 +335,23 @@ def test_runner_reports_removed_count() -> None:
 
 
 # --- 대시보드 수동 수집 ----------------------------------------------------
-def test_status_renders_collect_buttons(tmp_path: Path) -> None:
+def test_status_hides_collect_buttons_when_disabled(tmp_path: Path) -> None:
     body = TestClient(create_app(_svc(tmp_path))).get("/status").text
-    assert 'action="/collect"' in body                 # 전체 수집
-    assert 'action="/collect?source=IRIS"' in body     # 소스별
-    assert 'method="post"' in body                     # 새로고침 중복 실행 방지
+    assert 'action="/collect"' not in body
+    assert "수동 수집 꺼짐" in body
 
 
-def test_collect_unknown_source_is_404(tmp_path: Path) -> None:
+def test_collect_is_503_when_manual_collection_disabled(tmp_path: Path) -> None:
     c = TestClient(create_app(_svc(tmp_path)), follow_redirects=False)
-    assert c.post("/collect?source=없는기관").status_code == 404
+    response = c.post("/collect?source=IRIS")
+    assert response.status_code == 503
+    assert "비활성화" in response.json()["detail"]
 
 
 def test_collect_runs_single_source_and_redirects(tmp_path: Path, monkeypatch) -> None:
     """소스명을 주면 그 어댑터만 돌고, 결과를 담아 /status로 되돌아온다."""
     from src.deepscope import app as app_mod
+    from src.deepscope.core.config import Settings
     from src.deepscope.runner import CollectionRunner
 
     called = []
@@ -370,11 +372,35 @@ def test_collect_runs_single_source_and_redirects(tmp_path: Path, monkeypatch) -
         app_mod, "build_default_runner",
         lambda s, st=None: CollectionRunner(svc, [FakeAdapter(), Other()]),
     )
+    monkeypatch.setattr(
+        app_mod,
+        "get_settings",
+        lambda: Settings(
+            storage_path=str(tmp_path / "manual.db"),
+            enable_manual_collection=True,
+        ),
+    )
     c = TestClient(create_app(svc), follow_redirects=False)
     r = c.post("/collect?source=IRIS")
     assert r.status_code == 303
     assert called == ["IRIS"]                          # 다른 소스는 안 돌아야 함
     assert "/status?ran=IRIS" in r.headers["location"]
+
+
+def test_collect_unknown_source_is_404_when_enabled(tmp_path: Path, monkeypatch) -> None:
+    from src.deepscope import app as app_mod
+    from src.deepscope.core.config import Settings
+
+    monkeypatch.setattr(
+        app_mod,
+        "get_settings",
+        lambda: Settings(
+            storage_path=str(tmp_path / "manual.db"),
+            enable_manual_collection=True,
+        ),
+    )
+    c = TestClient(create_app(_svc(tmp_path)), follow_redirects=False)
+    assert c.post("/collect?source=없는기관").status_code == 404
 
 
 def test_status_shows_result_banner(tmp_path: Path) -> None:
