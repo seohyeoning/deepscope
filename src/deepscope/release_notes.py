@@ -5,8 +5,9 @@
   - `Added` 새 기능 / `Changed` 기존 동작 변경 / `Fixed` 버그 수정 / `Removed` 제거
   - MAJOR.MINOR.PATCH — 기능 추가는 MINOR, 버그 수정만이면 PATCH
 
-`/releases` 화면과 저장소의 `CHANGELOG.md`가 이 표를 함께 근거로 삼는다.
-버전을 추가하면 여기 맨 위에 넣고 `CHANGELOG.md`에도 같은 항목을 적는다
+저장소의 전체 변경 이력은 `CHANGELOG.md`와 이 표가 함께 보존한다.
+홈페이지 `/releases`에는 정식 릴리즈인 v1.0.0 이상만 표시한다.
+릴리즈 노트 반영은 사용자 확인을 받은 뒤 여기와 `CHANGELOG.md`에 함께 추가한다
 (둘의 버전 목록이 어긋나면 테스트가 잡는다).
 """
 from __future__ import annotations
@@ -196,5 +197,12 @@ RELEASES: List[Release] = [
     ),
 ]
 
-#: 현재 버전 — 화면 하단과 FastAPI 앱 버전에 함께 쓴다.
-CURRENT_VERSION = RELEASES[0].version
+#: 현재 배포 버전 — 작은 패치가 릴리즈 노트에서 제외될 수 있으므로 노트 버전과 분리한다.
+CURRENT_VERSION = "1.1.3"
+
+#: 홈페이지에 공개할 정식 릴리즈. 0.x 개발 이력은 CHANGELOG와 코드에만 보존한다.
+PUBLIC_RELEASES: List[Release] = [
+    release
+    for release in RELEASES
+    if tuple(int(part) for part in release.version.split(".")) >= (1, 0, 0)
+]
