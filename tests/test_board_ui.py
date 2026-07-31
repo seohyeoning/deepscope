@@ -113,7 +113,24 @@ def test_header_links_to_dashboard(tmp_path: Path) -> None:
     body = TestClient(create_app(_svc(tmp_path))).get("/").text
     assert 'href="/status"' in body and "헬스체크 대시보드" in body
     assert 'href="/releases"' in body and "릴리즈 정보" in body
-    assert body.index('href="/status"') < body.index('href="/releases"')
+    nav = body[body.index("<nav>"):body.index("</nav>")]
+    assert nav.index('href="/status"') < nav.index('href="/releases"')
+
+
+def test_header_shows_version_and_guide_below_title(tmp_path: Path) -> None:
+    from src.deepscope.release_notes import CURRENT_VERSION
+
+    body = TestClient(create_app(_svc(tmp_path))).get("/").text
+    title_start = body.index("<h1>")
+    title_end = body.index("</h1>", title_start)
+    version = (
+        f'<a class="header-version" href="/releases" '
+        f'title="현재 운영 버전과 릴리즈 정보">v{CURRENT_VERSION}</a>'
+    )
+    guide = '<div class="header-actions"><a class="guide" href="/guide"'
+
+    assert version in body[title_start:title_end]
+    assert body.index(guide) > title_end
 
 
 # --- 헬스체크 대시보드 ------------------------------------------------------

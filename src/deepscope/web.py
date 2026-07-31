@@ -27,14 +27,19 @@ body { margin:0; font-family: system-ui, "Segoe UI", "Malgun Gothic", sans-serif
 header { padding:16px 20px; border-bottom:1px solid var(--line); }
 /* 제목은 서비스의 얼굴이자 '홈으로 가는 길'이다. 눌러서 목록으로 돌아올 수 있게
    링크로 감싸고, 눌리는 곳임이 보이도록 hover에서 색을 준다. */
-h1 { margin:0; font-size:26px; letter-spacing:-.4px; line-height:1.25; }
+h1 { margin:0; font-size:26px; letter-spacing:-.4px; line-height:1.25;
+  display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
 h1 a.home { color:inherit; text-decoration:none; }
 h1 a.home span { color:var(--accent); }
 h1 a.home:hover span { text-decoration:underline; }
-h1 .guide { font-size:12px; font-weight:600; color:var(--accent); text-decoration:none;
-  border:1px solid var(--accent); border-radius:11px; padding:2px 9px; margin-left:10px;
-  vertical-align:middle; white-space:nowrap; }
-h1 .guide:hover { background:var(--accent); color:#fff; }
+.header-version { color:var(--muted); font-size:11px; font-weight:650;
+  font-variant-numeric:tabular-nums; text-decoration:none; letter-spacing:0; }
+.header-version:hover { color:var(--accent); text-decoration:underline; }
+.header-actions { margin-top:5px; }
+.header-actions .guide { display:inline-block; font-size:12px; font-weight:600;
+  color:var(--accent); text-decoration:none; border:1px solid var(--accent);
+  border-radius:11px; padding:2px 9px; white-space:nowrap; }
+.header-actions .guide:hover { background:var(--accent); color:#fff; }
 .stats { color:var(--muted); font-size:12px; margin-top:6px; }
 form.filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center;
   padding:12px 20px; border-bottom:1px solid var(--line); }
@@ -482,8 +487,9 @@ def _header(active: str, stats_line: str) -> str:
     """공통 헤더.
 
     제목 전체가 홈(공고 목록) 링크다 — 어느 화면에서든 제목을 누르면 목록으로 돌아온다.
-    제목 옆의 «안내» 링크는 어떤 소스를 수집하고 무엇을 못 담는지 알려 주는 페이지로
-    보낸다(수집 범위를 모르면 "여기 없으면 없는 것"으로 오해하게 된다).
+    제목 옆에는 실제 운영 버전을 작게 표시하고, «안내» 링크는 그 아래에 둔다.
+    안내는 어떤 소스를 수집하고 무엇을 못 담는지 알려 주는 페이지로 보낸다
+    (수집 범위를 모르면 "여기 없으면 없는 것"으로 오해하게 된다).
     """
     def nav(href: str, label: str, key: str) -> str:
         on = " class=\"on\"" if key == active else ""
@@ -492,7 +498,8 @@ def _header(active: str, stats_line: str) -> str:
     return f"""<header><div class="top">
   <div>
     <h1><a class="home" href="/" title="공고 목록으로 돌아가기"><span>DeepScope</span> 공고 허브</a>
-      <a class="guide" href="/guide" title="수집하는 소스와 수집하지 못하는 소스, 직접 확인해야 하는 사이트 안내">📖 안내</a></h1>
+      <a class="header-version" href="/releases" title="현재 운영 버전과 릴리즈 정보">v{html.escape(CURRENT_VERSION)}</a></h1>
+    <div class="header-actions"><a class="guide" href="/guide" title="수집하는 소스와 수집하지 못하는 소스, 직접 확인해야 하는 사이트 안내">📖 안내</a></div>
     <div class="stats">{stats_line}</div>
   </div>
   <nav>{nav("/", "공고 목록", "board")}{nav("/status", "헬스체크 대시보드", "status")}{nav("/releases", "릴리즈 정보", "releases")}</nav>
