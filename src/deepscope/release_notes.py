@@ -43,6 +43,17 @@ class Release:
 #: 최신 버전이 맨 앞. 사용자에게 보이는 순서와 같다.
 RELEASES: List[Release] = [
     Release(
+        version="1.1.1",
+        date="2026-07-31",
+        summary="Docker 시작 로그에 서버 접속 링크 표시",
+        added=[
+            "Docker 로그 시작 부분에 현재 버전과 서버 접속 주소를 표시해 바로 열 수 있습니다.",
+        ],
+        changed=[
+            "외부 접속 주소가 다르면 DEEPSCOPE_PUBLIC_URL 설정으로 로그에 표시할 링크를 바꿀 수 있습니다.",
+        ],
+    ),
+    Release(
         version="1.1.0",
         date="2026-07-31",
         summary="공고 연동 범위 확대와 운영 헬스체크 개선",

@@ -33,6 +33,8 @@ class Settings:
     refresh_interval_hours: int = int(os.getenv("DEEPSCOPE_REFRESH_HOURS", "6"))
     host: str = os.getenv("DEEPSCOPE_HOST", "127.0.0.1")
     port: int = int(os.getenv("DEEPSCOPE_PORT", "8000"))
+    # Docker 로그에 사용자에게 바로 열 수 있는 주소를 보여주기 위한 공개 URL.
+    public_url: str = os.getenv("DEEPSCOPE_PUBLIC_URL", "http://localhost:8000")
     # API 인증키는 절대 코드/문서에 하드코딩하지 않고 환경변수로만 주입한다.
     # (로컬에서는 .env 또는 셸 환경변수, 배포 시에는 시크릿 매니저 사용)
     data_go_kr_key: str = os.getenv("DEEPSCOPE_DATA_GO_KR_KEY", "")
