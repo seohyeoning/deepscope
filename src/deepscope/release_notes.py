@@ -43,6 +43,21 @@ class Release:
 #: 최신 버전이 맨 앞. 사용자에게 보이는 순서와 같다.
 RELEASES: List[Release] = [
     Release(
+        version="1.1.2",
+        date="2026-07-31",
+        summary="내부망 접속 주소 자동 감지",
+        added=[
+            "Windows Docker 실행 스크립트가 활성 네트워크의 내부망 IPv4를 감지해 "
+            "접속 주소를 시작 로그에 표시합니다.",
+        ],
+        changed=[
+            "직접 Docker Compose를 실행할 때는 localhost를 사용하고, 필요하면 "
+            "DEEPSCOPE_PUBLIC_URL로 주소를 직접 지정할 수 있습니다.",
+            "실행 스크립트의 Port 옵션으로 호스트 공개 포트와 로그의 접속 주소를 "
+            "함께 변경할 수 있습니다.",
+        ],
+    ),
+    Release(
         version="1.1.1",
         date="2026-07-31",
         summary="Docker 시작 로그에 서버 접속 링크 표시",

@@ -1,10 +1,10 @@
 services:
   deepscope:
-    image: deepscope:v1.1.1
-    container_name: deepscope-v1.1.1
+    image: deepscope:v1.1.2
+    container_name: deepscope-v1.1.2
     build: .
     ports:
-      - "8000:8000"
+      - "${DEEPSCOPE_PORT:-8000}:8000"
     volumes:
       - ./data:/data          # SQLite 영속화(재배포에도 유지)
     env_file:
@@ -16,7 +16,7 @@ services:
       DEEPSCOPE_STORAGE_PATH: /data/deepscope.db
       DEEPSCOPE_ENABLE_SCHEDULER: "1"
       DEEPSCOPE_ENABLE_MANUAL_COLLECTION: "0"
-      DEEPSCOPE_PUBLIC_URL: "http://localhost:8000"
+      DEEPSCOPE_PUBLIC_URL: "${DEEPSCOPE_PUBLIC_URL:-http://localhost:8000}"
       DEEPSCOPE_REFRESH_HOURS: "6"
       # 마감 후 이 일수가 지난 공고는 자동 정리(북마크·마감일 없는 공고는 제외).
       # 코드 기본값은 30일이며, 이 배포에서는 더 짧게 7일로 운영한다.

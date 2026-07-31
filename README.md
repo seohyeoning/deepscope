@@ -134,6 +134,13 @@ Docker 단일 컨테이너(보드 + 스케줄러). 자세한 내용은 [docs/dep
 docker compose up -d --build
 ```
 
+Windows에서 내부망 접속 주소를 자동 감지해 시작 로그에 표시하려면:
+```bat
+scripts\start_docker.cmd
+```
+직접 `docker compose up -d --build`를 실행하면 접속 주소는 `http://localhost:8000`으로
+표시됩니다.
+
 ## 문서
 - 아키텍처: [docs/architecture.md](docs/architecture.md)
 - 소스 조사: [docs/sources_research.md](docs/sources_research.md)

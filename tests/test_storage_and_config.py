@@ -82,3 +82,21 @@ def test_startup_log_shows_server_link(tmp_path, monkeypatch, caplog) -> None:
         with TestClient(create_app()):
             pass
     assert f"DeepScope v{CURRENT_VERSION} server: http://localhost:8123" in caplog.text
+
+
+def test_docker_launcher_passes_detected_lan_url() -> None:
+    compose = Path("docker-compose.yml").read_text(encoding="utf-8")
+    launcher = Path("scripts/start_docker.ps1").read_text(encoding="utf-8")
+    command = Path("scripts/start_docker.cmd").read_text(encoding="utf-8")
+
+    assert "${DEEPSCOPE_PORT:-8000}:8000" in compose
+    assert (
+        "${DEEPSCOPE_PUBLIC_URL:-http://localhost:8000}"
+        in compose
+    )
+    assert "Get-DeepScopeLanAddress" in launcher
+    assert "NetworkInterface]::GetAllNetworkInterfaces()" in launcher
+    assert '$env:DEEPSCOPE_PUBLIC_URL = "http://${hostAddress}:$Port"' in launcher
+    assert "docker compose up -d --build --remove-orphans" in launcher
+    assert "-ExecutionPolicy Bypass" in command
+    assert "start_docker.ps1" in command
