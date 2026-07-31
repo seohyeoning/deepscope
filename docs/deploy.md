@@ -26,11 +26,20 @@ DEEPSCOPE_DATA_GO_KR_KEY=...
 DEEPSCOPE_BIZINFO_CRTFC_KEY=...
 DEEPSCOPE_SLACK_WEBHOOK=          # 선택: 실패 알림
 ```
-빌드·실행:
+빌드·실행(Windows 권장):
+```bat
+scripts\start_docker.cmd
+```
+활성 기본 게이트웨이가 있는 네트워크 어댑터의 내부망 IPv4를 감지하고,
+`DEEPSCOPE_PUBLIC_URL`로 컨테이너에 전달합니다. 다른 포트를 쓰려면
+`scripts\start_docker.cmd -Port 8080`처럼 실행합니다.
+
+직접 실행:
 ```bash
 docker compose up -d --build          # http://localhost:8000
 docker compose logs -f deepscope      # 수집 로그 확인
 ```
+직접 실행하면 내부망 주소를 자동 감지하지 않고 `localhost`를 사용합니다.
 
 ## 환경변수
 | 변수 | 기본값 | 설명 |
