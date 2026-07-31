@@ -9,6 +9,35 @@
 > 이 파일과 [`src/deepscope/release_notes.py`](src/deepscope/release_notes.py)의 버전 목록은
 > 테스트로 동기화를 검증합니다.
 
+## [1.1.0] - 2026-07-31
+
+공고 연동 범위 확대와 운영 헬스체크 개선
+
+### Added
+- SMTECH, 중소기업기술정보진흥원(TIPA), 과학기술사업화진흥원(COMPA),
+  한국에너지기술평가원(KETEP), 식품의약품안전처(MFDS) 웹 수집기.
+- K-Startup 공식 OpenAPI 어댑터. 해당 API 활용신청과 전용 인증키가 있을 때 활성화.
+- 화면 오른쪽 상단 헬스체크 옆에 «릴리즈 정보» 링크.
+
+### Changed
+- 수집 이력이 없는 신규 소스도 헬스체크에 모두 표시.
+- 장시간 동기 요청과 중복 실행을 막기 위해 수동 수집 기본 비활성화.
+- Docker 이미지와 컨테이너 이름에 릴리즈 버전 표시.
+
+### Planned
+- NIPA, NIA·AI Hub, AICA, 지자체·지역 진흥원 연동 검토.
+- 기관별 수집 성공률과 응답 구조 변경 모니터링 강화.
+- 저장된 상세정보를 이용한 가벼운 공고 미리보기 카드 검토.
+
+## [1.0.0] - 2026-07-30
+
+첫 정식 릴리즈 — 공고 수집·분류·헬스체크 운영 기준선
+
+### Added
+- IRIS·기업마당·나라장터·한국보건산업진흥원 공고 통합 수집·검색.
+- 관심분야 태그, 부처·기관 필터, 마감일 정렬, 관심 공고, CSV 내보내기.
+- 정기 수집, 소스별 헬스체크, 보존 정책, NTIS 유사과제 조회.
+
 ## [0.5.0] - 2026-07-30
 
 공고 보존 정책 — 마감이 오래 지난 공고 자동 정리
@@ -102,6 +131,8 @@ IRIS 수집 누락 해소 · NTIS 분석 계층 · 보드 UI 개편
 - 공고 게시판 — 유형·출처·관심분야 태그·마감임박 필터, 검색, 마감/최신 정렬.
 - 정기 수집 스케줄러(APScheduler)와 실패 알림(로그·Slack), Docker 배포 구성.
 
+[1.1.0]: https://github.com/seohyeoning/deepscope/releases/tag/v1.1.0
+[1.0.0]: https://github.com/seohyeoning/deepscope/releases/tag/v1.0.0
 [0.5.0]: https://github.com/seohyeoning/deepscope/releases/tag/v0.5.0
 [0.4.0]: https://github.com/seohyeoning/deepscope/releases/tag/v0.4.0
 [0.3.0]: https://github.com/seohyeoning/deepscope/releases/tag/v0.3.0

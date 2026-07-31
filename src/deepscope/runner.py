@@ -9,7 +9,15 @@ from typing import List, Optional
 from .adapters.base import SourceAdapter
 from .adapters.bizinfo import BizinfoAdapter
 from .adapters.iris import IrisAdapter
+from .adapters.institutional import (
+    CompaAdapter,
+    KetepAdapter,
+    MfdsAdapter,
+    SmtechAdapter,
+    TipaAdapter,
+)
 from .adapters.khidi import KhidiAdapter
+from .adapters.kstartup import KstartupAdapter
 from .adapters.narajangteo import NarajangteoAdapter
 from .core.config import Settings, get_settings
 from .core.storage import SqliteRepository
@@ -162,11 +170,15 @@ def build_default_runner(
     adapters: List[SourceAdapter] = []
     adapters.append(IrisAdapter())  # R&D 핵심, robots 허용 · 키 불필요
     adapters.append(KhidiAdapter())
+    adapters.extend(
+        [SmtechAdapter(), TipaAdapter(), CompaAdapter(), KetepAdapter(), MfdsAdapter()]
+    )
     if settings.data_go_kr_key:
         adapters.append(NarajangteoAdapter(settings.data_go_kr_key))
+    if settings.kstartup_service_key:
+        adapters.append(KstartupAdapter(settings.kstartup_service_key))
     if settings.bizinfo_crtfc_key:
         adapters.append(BizinfoAdapter(settings.bizinfo_crtfc_key))
-    # TODO(Phase 2 이후): K-Startup 어댑터 추가
     return CollectionRunner(service, adapters)
 
 

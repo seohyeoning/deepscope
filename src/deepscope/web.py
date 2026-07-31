@@ -495,7 +495,7 @@ def _header(active: str, stats_line: str) -> str:
       <a class="guide" href="/guide" title="수집하는 소스와 수집하지 못하는 소스, 직접 확인해야 하는 사이트 안내">📖 안내</a></h1>
     <div class="stats">{stats_line}</div>
   </div>
-  <nav>{nav("/", "공고 목록", "board")}{nav("/status", "헬스체크 대시보드", "status")}</nav>
+  <nav>{nav("/", "공고 목록", "board")}{nav("/status", "헬스체크 대시보드", "status")}{nav("/releases", "릴리즈 정보", "releases")}</nav>
 </div></header>"""
 
 
@@ -1009,6 +1009,8 @@ def render_status(
     scheduler_enabled: bool = False,
     storage_path: str = "",
     adapters: Optional[List[str]] = None,
+    known_sources: Optional[List[str]] = None,
+    manual_collection_enabled: bool = False,
     last_result: Optional[tuple] = None,
 ) -> str:
     """헬스체크 대시보드.
@@ -1021,10 +1023,14 @@ def render_status(
     by_source = {s["source"]: s for s in source_status}
     cov_by_source = {c["source"]: c for c in coverage}
     registered = list(adapters or [])
-    all_sources = sorted(set(by_source) | set(cov_by_source) | set(registered))
+    all_sources = sorted(
+        set(by_source) | set(cov_by_source) | set(registered) | set(known_sources or [])
+    )
 
     def collect_btn(source: Optional[str]) -> str:
         """수동 수집 버튼. POST 후 리다이렉트라 새로고침으로 중복 실행되지 않는다."""
+        if not manual_collection_enabled:
+            return '<span class="muted" title="운영 설정에서 수동 수집을 꺼 두었습니다">수동 수집 꺼짐</span>'
         if source is not None and source not in registered:
             return '<span class="muted" title="인증키가 없어 어댑터가 등록되지 않았습니다">수집 불가</span>'
         label = "지금 수집" if source else "전체 수집"
@@ -1040,7 +1046,7 @@ def render_status(
     last_any = max((s["last_run"] for s in source_status), default=None)
 
     # --- 상단 요약 KPI ---
-    sched_txt = f"{refresh_hours}시간 주기" if scheduler_enabled else "꺼짐(수동 수집)"
+    sched_txt = f"{refresh_hours}시간 주기" if scheduler_enabled else "꺼짐"
     sched_dot = "up" if scheduler_enabled else "idle"
     health_dot = "down" if failing else ("up" if source_status else "idle")
     health_txt = (
@@ -1144,7 +1150,6 @@ def render_status(
         hint = (
             '<div class="panel warn" style="margin:0 20px 12px">'
             "아직 <b>수집 이력이 없습니다</b>. "
-            "<code>python -m src.deepscope.runner</code> 를 실행하거나 "
             "<code>DEEPSCOPE_ENABLE_SCHEDULER=1</code> 로 스케줄러를 켜면 "
             "이 화면에 소스별 성공/실패와 수집 시각이 쌓입니다."
             "</div>"
@@ -1163,7 +1168,7 @@ def render_status(
 <title>헬스체크 대시보드 — DeepScope</title><style>{_STYLE}</style></head>
 <body>
 {_header("status", f"저장소 {esc(storage_path or '—')}")}
-<div class="quick"><span class="muted">수집을 즉시 실행합니다 · 완료까지 수십 초</span>{collect_btn(None)}</div>
+<div class="quick"><span class="muted">수동 수집 기능</span>{collect_btn(None)}</div>
 {banner}
 <div class="grid">{kpis}</div>
 <div class="grid">{"".join(cards)}</div>

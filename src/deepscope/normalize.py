@@ -60,6 +60,8 @@ def parse_kdate(raw: Optional[str]) -> Optional[datetime]:
     raw = raw.strip()
     if not raw:
         return None
+    # 기관 게시판은 "2026. 07. 24"처럼 구분자 뒤에 공백을 넣기도 한다.
+    raw = re.sub(r"\s*([./-])\s*", r"\1", raw)
     try:
         return datetime.fromisoformat(raw)
     except ValueError:

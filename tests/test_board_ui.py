@@ -112,6 +112,8 @@ def test_footer_has_required_notices(tmp_path: Path) -> None:
 def test_header_links_to_dashboard(tmp_path: Path) -> None:
     body = TestClient(create_app(_svc(tmp_path))).get("/").text
     assert 'href="/status"' in body and "헬스체크 대시보드" in body
+    assert 'href="/releases"' in body and "릴리즈 정보" in body
+    assert body.index('href="/status"') < body.index('href="/releases"')
 
 
 # --- 헬스체크 대시보드 ------------------------------------------------------
@@ -120,6 +122,10 @@ def test_status_page_without_history(tmp_path: Path) -> None:
     r = TestClient(create_app(_svc(tmp_path))).get("/status")
     assert r.status_code == 200
     assert "수집 이력이 없습니다" in r.text
+    # 실행 이력이 없어도 지원하는 신규 소스 전체가 헬스체크에 보여야 한다.
+    for source in ("SMTECH", "중소기업기술정보진흥원", "과학기술사업화진흥원",
+                   "한국에너지기술평가원", "식품의약품안전처", "K-Startup"):
+        assert source in r.text
 
 
 def test_status_page_reflects_recorded_runs(tmp_path: Path) -> None:
