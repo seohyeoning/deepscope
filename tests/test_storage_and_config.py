@@ -60,6 +60,25 @@ def test_settings_defaults() -> None:
     settings = Settings()
     assert settings.refresh_interval_hours >= 1
     assert settings.host == "127.0.0.1"
+    assert settings.public_url.startswith("http")
 
     runtime_settings = get_settings()
     assert runtime_settings.host == settings.host
+
+
+def test_startup_log_shows_server_link(tmp_path, monkeypatch, caplog) -> None:
+    from fastapi.testclient import TestClient
+
+    from src.deepscope import app as app_mod
+    from src.deepscope.app import create_app
+    from src.deepscope.release_notes import CURRENT_VERSION
+
+    settings = Settings(
+        storage_path=str(tmp_path / "startup.db"),
+        public_url="http://localhost:8123",
+    )
+    monkeypatch.setattr(app_mod, "get_settings", lambda: settings)
+    with caplog.at_level("INFO", logger="deepscope"):
+        with TestClient(create_app()):
+            pass
+    assert f"DeepScope v{CURRENT_VERSION} server: http://localhost:8123" in caplog.text

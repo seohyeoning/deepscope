@@ -59,6 +59,9 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        logging.getLogger("deepscope").info(
+            "DeepScope v%s server: %s", CURRENT_VERSION, settings.public_url
+        )
         scheduler = None
         if settings.enable_scheduler:
             scheduler = CollectionScheduler(board_service, settings=settings)

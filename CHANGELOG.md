@@ -9,6 +9,16 @@
 > 이 파일과 [`src/deepscope/release_notes.py`](src/deepscope/release_notes.py)의 버전 목록은
 > 테스트로 동기화를 검증합니다.
 
+## [1.1.1] - 2026-07-31
+
+Docker 시작 로그에 서버 접속 링크 표시
+
+### Added
+- 컨테이너 시작 로그 상단에 현재 버전과 `http://localhost:8000` 접속 링크 표시.
+
+### Changed
+- `DEEPSCOPE_PUBLIC_URL`로 로그에 표시할 외부 접속 주소를 변경할 수 있음.
+
 ## [1.1.0] - 2026-07-31
 
 공고 연동 범위 확대와 운영 헬스체크 개선
@@ -131,6 +141,7 @@ IRIS 수집 누락 해소 · NTIS 분석 계층 · 보드 UI 개편
 - 공고 게시판 — 유형·출처·관심분야 태그·마감임박 필터, 검색, 마감/최신 정렬.
 - 정기 수집 스케줄러(APScheduler)와 실패 알림(로그·Slack), Docker 배포 구성.
 
+[1.1.1]: https://github.com/seohyeoning/deepscope/releases/tag/v1.1.1
 [1.1.0]: https://github.com/seohyeoning/deepscope/releases/tag/v1.1.0
 [1.0.0]: https://github.com/seohyeoning/deepscope/releases/tag/v1.0.0
 [0.5.0]: https://github.com/seohyeoning/deepscope/releases/tag/v0.5.0
