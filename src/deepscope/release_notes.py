@@ -198,7 +198,7 @@ RELEASES: List[Release] = [
 ]
 
 #: 현재 배포 버전 — 작은 패치가 릴리즈 노트에서 제외될 수 있으므로 노트 버전과 분리한다.
-CURRENT_VERSION = "1.1.3"
+CURRENT_VERSION = "1.1.4"
 
 #: 홈페이지에 공개할 정식 릴리즈. 0.x 개발 이력은 CHANGELOG와 코드에만 보존한다.
 PUBLIC_RELEASES: List[Release] = [
