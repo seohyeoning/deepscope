@@ -9,6 +9,22 @@
 > 이 파일과 [`src/deepscope/release_notes.py`](src/deepscope/release_notes.py)의 버전 목록은
 > 테스트로 동기화를 검증합니다.
 
+## [1.1.5] - 2026-12-03
+
+헬스체크 대시보드에서 바로 수집
+
+### Added
+- 헬스체크 대시보드(`/status`)의 「전체 수집」·기관별 「지금 수집」 버튼 활성화
+  (`DEEPSCOPE_ENABLE_MANUAL_COLLECTION=1`).
+
+### Changed
+- 정기 수집과 수동 수집이 `COLLECTION_LOCK`을 공유해 동시에 실행되지 않음.
+  수집 중에는 버튼이 잠기고, 들어온 수동 요청은 안내 배너로 돌려보냄.
+
+### Fixed
+- 수집 중 대시보드 새로고침 시 `database is locked`로 소스 수집이 실패하던 문제
+  (SQLite 잠금 대기 5초 → 30초).
+
 ## [1.1.2] - 2026-07-31
 
 내부망 접속 주소 자동 감지

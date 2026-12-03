@@ -1,7 +1,7 @@
 services:
   deepscope:
-    image: deepscope:v1.1.4
-    container_name: deepscope-v1.1.4
+    image: deepscope:v1.1.5
+    container_name: deepscope-v1.1.5
     build: .
     ports:
       - "${DEEPSCOPE_PORT:-8000}:8000"
