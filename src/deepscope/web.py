@@ -181,6 +181,7 @@ th[title] { text-decoration:underline dotted 1px; text-underline-offset:3px; }
 .cf button { font-size:11.5px; padding:4px 11px; border:1px solid var(--accent);
   background:transparent; color:var(--accent); border-radius:12px; cursor:pointer; }
 .cf button:hover { background:var(--accent); color:#fff; }
+.cf button:disabled { opacity:.55; cursor:wait; background:transparent; color:var(--accent); }
 .quick .cf { margin-left:auto; }
 
 /* ── 공고 카드 리스트 ─────────────────────────────────────────────
@@ -1019,6 +1020,8 @@ def render_status(
     known_sources: Optional[List[str]] = None,
     manual_collection_enabled: bool = False,
     last_result: Optional[tuple] = None,
+    busy_source: Optional[str] = None,
+    collection_running: bool = False,
 ) -> str:
     """헬스체크 대시보드.
 
@@ -1044,8 +1047,14 @@ def render_status(
         tip = ("이 기관만 즉시 수집합니다. 완료까지 수십 초 걸릴 수 있습니다."
                if source else "등록된 모든 소스를 즉시 수집합니다.")
         action = f"/collect?source={quote_plus(source)}" if source else "/collect"
-        return (f'<form method="post" action="{action}" class="cf">'
-                f'<button title="{esc(tip)}">{label}</button></form>')
+        disabled = " disabled" if collection_running else ""
+        if collection_running:
+            label, tip = "수집 진행 중", "다른 수집이 진행 중입니다. 끝난 뒤 새로고침하세요."
+        # 제출 즉시 모든 버튼을 잠가 중복 클릭을 막는다(전체 수집은 수 분 걸린다).
+        return (f'<form method="post" action="{action}" class="cf" '
+                'onsubmit="document.querySelectorAll(\'.cf button\').forEach(b=>b.disabled=true);'
+                'this.querySelector(\'button\').textContent=\'수집 중… 잠시 기다려 주세요\'">'
+                f'<button title="{esc(tip)}"{disabled}>{label}</button></form>')
 
 
     total = stats.get("total", 0)
@@ -1168,6 +1177,10 @@ def render_status(
         banner = (f'<div class="banner" style="border-color:var(--accent);color:var(--accent);'
                   f'background:rgba(31,111,235,.07)">✔ <b>{esc(who)}</b> 수동 수집 완료 — '
                   f'{esc(detail or "")}</div>')
+
+    if busy_source:
+        banner += (f'<div class="banner">⏳ 다른 수집이 진행 중이라 <b>{esc(busy_source)}</b> '
+                   f'수동 수집을 시작하지 않았습니다. 잠시 후 새로고침해 결과를 확인하세요.</div>')
 
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">

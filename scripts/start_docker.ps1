@@ -89,4 +89,4 @@ if ($LASTEXITCODE -ne 0) {
     throw "docker compose 실행에 실패했습니다. 종료 코드: $LASTEXITCODE"
 }
 
-Write-Host "시작 로그 확인: docker logs deepscope-v1.1.4"
+Write-Host "시작 로그 확인: docker logs deepscope-v1.1.5"

@@ -353,7 +353,9 @@ def test_releases_page_lists_only_public_versions(tmp_path: Path) -> None:
     assert "v0.1.0" not in body
     assert "최신 노트" in body
     assert f"현재 운영 중인 버전은 <b>v{CURRENT_VERSION}</b>" in body
-    assert f'<span class="v">v{CURRENT_VERSION}</span>' not in body
+    # 작은 패치는 노트 없이 배포될 수 있다 — 노트가 있을 때만 카드로 보인다.
+    has_note = CURRENT_VERSION in {r.version for r in PUBLIC_RELEASES}
+    assert (f'<span class="v">v{CURRENT_VERSION}</span>' in body) == has_note
 
 
 def test_footer_shows_current_version_linking_releases(tmp_path: Path) -> None:

@@ -23,6 +23,9 @@ deepscope2026/
 data/*.db
 data/*.sqlite
 data/*.sqlite3
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
 
 # --- 로컬 개인 설정 / 테스트 아티팩트 ---
 CLAUDE.local.md

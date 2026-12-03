@@ -458,3 +458,30 @@ def test_period_filter_choices_are_bounded() -> None:
     assert _deadline_within(None) is None
     assert _new_within("abc") is None
     assert DUE_CHOICES and NEW_CHOICES
+
+
+def test_collect_skips_when_another_collection_is_running(tmp_path: Path, monkeypatch) -> None:
+    """정기 수집 등 다른 수집이 진행 중이면 기다리지 않고 안내 배너로 돌려보낸다."""
+    from src.deepscope import app as app_mod
+    from src.deepscope.core.config import Settings
+    from src.deepscope.runner import COLLECTION_LOCK
+
+    monkeypatch.setattr(
+        app_mod,
+        "get_settings",
+        lambda: Settings(
+            storage_path=str(tmp_path / "manual.db"),
+            enable_manual_collection=True,
+        ),
+    )
+    c = TestClient(create_app(_svc(tmp_path)), follow_redirects=False)
+    assert COLLECTION_LOCK.acquire(blocking=False)
+    try:
+        r = c.post("/collect")
+        assert r.status_code == 303
+        assert r.headers["location"].startswith("/status?busy=")
+        page = c.get(r.headers["location"]).text
+        assert "다른 수집이 진행 중" in page
+        assert "수집 진행 중" in page  # 버튼도 잠긴 상태로 표시
+    finally:
+        COLLECTION_LOCK.release()

@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import re
 import sys
+import threading
 from dataclasses import dataclass, field
 from typing import List, Optional
 
@@ -25,6 +26,10 @@ from .models import utc_now
 from .service import NoticeBoardService
 
 logger = logging.getLogger("deepscope.runner")
+
+# 정기 수집(스케줄러)과 대시보드 수동 수집이 동시에 돌면 같은 소스를 중복 저장·정리하게 된다.
+# 프로세스 안의 모든 수집 경로가 이 락 하나를 공유해 한 번에 하나만 실행되도록 한다.
+COLLECTION_LOCK = threading.Lock()
 
 
 # HTTP 예외 메시지에는 요청 URL이 통째로 들어가고, 거기엔 인증키가 붙어 있다.
