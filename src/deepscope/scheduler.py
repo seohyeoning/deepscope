@@ -8,7 +8,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from .core.config import Settings, get_settings
 from .notify import send_alert
-from .runner import CollectionRunResult, CollectionRunner, build_default_runner
+from .runner import COLLECTION_LOCK, CollectionRunResult, CollectionRunner, build_default_runner
 from .service import NoticeBoardService
 
 logger = logging.getLogger("deepscope.scheduler")
@@ -39,10 +39,14 @@ class CollectionScheduler:
         self._scheduler = BackgroundScheduler(timezone="UTC")
 
     def run_once(self) -> CollectionRunResult:
-        """수집 1회 실행 + 보존 정책 정리 + 로그 + 실패 알림."""
-        result = self.runner.run()
-        logger.info("수집 결과 | %s", result.report().replace("\n", " | "))
-        self.purge_once()
+        """수집 1회 실행 + 보존 정책 정리 + 로그 + 실패 알림.
+
+        수동 수집이 진행 중이면 끝날 때까지 기다렸다가 실행한다(중복 실행 방지).
+        """
+        with COLLECTION_LOCK:
+            result = self.runner.run()
+            logger.info("수집 결과 | %s", result.report().replace("\n", " | "))
+            self.purge_once()
         if result.failures:
             lines = "\n".join(f.summary() for f in result.failures)
             self._alerter(f"[DeepScope] 수집 실패 소스 {len(result.failures)}개\n{lines}")

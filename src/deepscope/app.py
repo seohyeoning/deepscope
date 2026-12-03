@@ -14,7 +14,7 @@ from .insights.notice_insights import build_notice_insights
 from .insights.ntis_client import NtisApiError, NtisClient
 from .models import utc_now
 from .notify import build_digest, send_digest
-from .runner import build_default_runner
+from .runner import COLLECTION_LOCK, build_default_runner
 from .scheduler import CollectionScheduler
 from .service import NoticeBoardService
 from .web import (
@@ -221,7 +221,9 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
         }
 
     @app.get("/status", response_class=HTMLResponse)
-    def status_dashboard(ran: str | None = None, msg: str | None = None) -> str:
+    def status_dashboard(
+        ran: str | None = None, msg: str | None = None, busy: str | None = None
+    ) -> str:
         """헬스체크 대시보드 — 소스별 수집 성공 여부·시각·데이터 품질."""
         return render_status(
             board_service.stats(),
@@ -235,6 +237,8 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
             known_sources=[source.name for source in COLLECTED],
             manual_collection_enabled=settings.enable_manual_collection,
             last_result=(ran, msg) if ran else None,
+            busy_source=busy,
+            collection_running=COLLECTION_LOCK.locked(),
         )
 
     @app.post("/collect")
@@ -253,10 +257,16 @@ def create_app(service: NoticeBoardService | None = None) -> FastAPI:
             runner.adapters = [a for a in runner.adapters if a.name == source]
             if not runner.adapters:
                 raise HTTPException(status_code=404, detail=f"알 수 없는 소스: {source}")
-        result = runner.run()
-        summary = " / ".join(r.summary() for r in result.results)
-        # 수동 수집도 스케줄러와 같은 보존 정책을 적용해, 오래 지난 공고가 쌓이지 않게 한다.
-        removed = board_service.purge_expired(settings.retention_days, vacuum=True)
+        # 정기 수집이나 다른 사람의 수동 수집이 진행 중이면 기다리지 않고 바로 알린다.
+        if not COLLECTION_LOCK.acquire(blocking=False):
+            return RedirectResponse(f"/status?busy={quote_plus(source or '전체')}", status_code=303)
+        try:
+            result = runner.run()
+            summary = " / ".join(r.summary() for r in result.results)
+            # 수동 수집도 스케줄러와 같은 보존 정책을 적용해, 오래 지난 공고가 쌓이지 않게 한다.
+            removed = board_service.purge_expired(settings.retention_days, vacuum=True)
+        finally:
+            COLLECTION_LOCK.release()
         if removed:
             summary += f" / 정리 {removed}건(마감 {settings.retention_days}일 초과)"
         return RedirectResponse(

@@ -15,7 +15,9 @@ services:
       #  볼륨 밖(/app/data)에 DB가 생겨 재빌드 시 유실되는 것을 방지)
       DEEPSCOPE_STORAGE_PATH: /data/deepscope.db
       DEEPSCOPE_ENABLE_SCHEDULER: "1"
-      DEEPSCOPE_ENABLE_MANUAL_COLLECTION: "0"
+      # 헬스체크 대시보드(/status)의 "전체 수집"/"지금 수집" 버튼 활성화.
+      # 스케줄러와 같은 락을 공유하므로 중복 실행되지 않는다.
+      DEEPSCOPE_ENABLE_MANUAL_COLLECTION: "1"
       DEEPSCOPE_PUBLIC_URL: "${DEEPSCOPE_PUBLIC_URL:-http://localhost:8000}"
       DEEPSCOPE_REFRESH_HOURS: "6"
       # 마감 후 이 일수가 지난 공고는 자동 정리(북마크·마감일 없는 공고는 제외).

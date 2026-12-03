@@ -90,8 +90,10 @@ class SqliteRepository:
                 conn.execute(f"ALTER TABLE notices ADD COLUMN {column} {ddl}")
 
     def _connect(self) -> sqlite3.Connection:
-        # timeout: 스케줄러 쓰기와 API 읽기가 겹칠 때 잠금 대기 (기본 5초).
-        conn = sqlite3.connect(str(self.path), timeout=5.0)
+        # timeout: 수집 쓰기와 화면 읽기가 겹칠 때 잠금 대기.
+        # 5초로는 수집 중 대시보드를 새로고침하면 수집이 'database is locked'로 실패했다.
+        # (WAL 모드는 Windows Docker 바인드 마운트에서 불안정해 쓰지 않는다.)
+        conn = sqlite3.connect(str(self.path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         return conn
 
